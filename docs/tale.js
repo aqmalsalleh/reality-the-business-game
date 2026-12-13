@@ -51,9 +51,9 @@ function situation(t,s){
  let f=s.firms[0],v=economics(s,f,0),d=n(v.demand),cap=n(v.capacity),a=s.history.at(-1),p=s.history.at(-2)
  let frames=t.story.frames,notes=frames.slice().reverse().find(x=>x.results&&x.day===s.day&&x.end===at)?.results,pool=[]
  let add=(title,body,art)=>pool.push([title,body,art])
- if(s.cash<20000)add('The next bills',`You have ${rm(s.cash)} left in cash. Wages alone at ${f.name} come to ${rm((sectors[f.k][5]*f.n+175*f.mgr)*30)} a month. How much can you afford to tie up now?`,'rain')
+ if(s.cash<20000)add('The next bills',`You have ${rm(s.cash)} left in cash. Wages alone at ${f.name} come to ${rm((sectors[f.k][5]*f.n+175*f.mgr+(f.nExtra||0)+(f.mgrExtra||0))*30)} a month. How much can you afford to tie up now?`,'rain')
  else if(net(v)<0)add('Losing on every sale',`At today’s price, each sale at ${f.name} leaves you about ${rm(net(v))} short after materials and fees, even before wages. More orders would deepen the loss.`,'rain')
- else if(free(s)<.78)add('One person, too many jobs',`You’ve set aside ${s.effort} hours a day. Between ongoing projects and supervising your team, you need about ${n(focus(s)+burden(s))}. Something has to give.`,'rain')
+ else if(free(s)<.78)add('One person, too many jobs',`You’ve set aside ${s.life?Math.min(s.effort,Life.room(s)):s.effort} hours a day. Between ongoing projects and supervising your team, you need about ${n(focus(s)+burden(s))}. Something has to give.`,'rain')
  // A persistent problem need not be the whole story every quarter.
  if(!pool.length||frames.slice(-6).some(x=>x.title===pool[0][0])){
   if(s.firms.length>1){
@@ -185,7 +185,7 @@ function proposal(t,s,r,player=false){
  }
  if(a.days&&a.risk>=.15&&!(r.risk>=.25)&&body.split(' ').length<47)body+=' It might not pay off.'
  if(s.life&&a.type==='life'){
-  title=a.label
+  title=z.title
   body=z.reason
   if(a.days)body+=' Allow '+a.days+' days.'
   if(a.risk)body+=' The chance of a setback is '+per(a.risk)+'.'
@@ -194,7 +194,7 @@ function proposal(t,s,r,player=false){
  let at=t.ops.length,rec=frame(t,s,'decision',at,title,body,z.art,{player,key:I.code(a)})
  if(s.life){
   rec.action=copy(a)
-  if(a.cost)rec.changes=[[a.cost<0?(k==='loan'?'Borrowing':'Cash in'):'Cash upfront',Math.round(-a.cost),'RM']]
+  if(a.cost)rec.changes=[[a.steps?.length>1?'Net cash upfront':a.cost<0?(k==='loan'?'Borrowing':'Cash in'):'Cash upfront',Math.round(-a.cost),'RM']]
   if(a.days)rec.changes=[...(rec.changes||[]),['Time needed',a.days,'days']]
  }
  if(!player)rec.why=I.explain(s,r)
@@ -237,7 +237,7 @@ function receipt(s,t,r,old,e,j,player){
  let m=s.earnings-old.earnings,missed=requests-sold
  let price=s.rivals?.[f.k]?.find((v,i)=>v.cash>0&&old.rivals?.[f.k]?.[i]?.cash>0&&v.price<old.rivals[f.k][i].price)
  let q={atFirm:a.i,sold,requests,missed,span,profit:m,draws:s.draws-old.draws,cheaper:price?price.price*sectors[f.k][1]:0,oldCash:old.cash,oldWorth:worth(old),oldLoad:burden(old),load:burden(s)}
- let extra={results:q,review:j,player,elapsed:period(span),move:z.title}
+ let extra={results:q,review:j,player,elapsed:period(span),move:a.steps?.length>1?a.label:z.title}
  let job=s.receipts.find(x=>x.id===a.id&&x.i===a.i&&a.arg===x.arg)
  let title,body,art=z.art
  if(s.life&&a.type==='life'){
@@ -284,7 +284,9 @@ function receipt(s,t,r,old,e,j,player){
   if(pay>0&&!crisis(s))financial='You earned '+rm(pay)+' from employment. Household spending came to '+rm(q.draws)+'. Your net worth '+delta(q.oldWorth,worth(s))+'.'
   extra.changes=Life.deltas(s,old,a)
   extra.salary=pay
-  if(z.k==='wait'&&f.dormant){title='Another payday';body='You kept your job for this period without opening a workshop.'}
+  if(z.k==='wait'&&f.dormant&&!crisis(s)){title=pay?'Another payday':'Holding off';body='You let this period pass without opening a workshop.'}
+  if(crisis(s)&&a.type==='life')body='The commitment was made, but you ran out of money before the next review.'
+  if(a.type==='life'&&a.steps.length>1&&a.label.length>112)extra.move=a.steps.length+' actions · Details for your full plan'
   if(z.k==='wait'&&span<90)extra.move='Hold steady'
  }
  if(!crisis(s)&&m<0&&['begin','city'].includes(art))art='rain'

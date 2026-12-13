@@ -291,7 +291,7 @@ function settings(){
  ${btn('new','New world · edit starting values','soft wide')+btn('parameters','Adjust simulation parameters','soft wide')+btn('editGoals','Customise milestones','soft wide')+btn('help','How to play','soft wide')+btn('math','Intelligence & Mathematics','soft wide')}`)
 }
 function help(){
- sheet('REALITY',`<h4 class="mint">Your Life, Your Decisions</h4><p>Explore the possibilities. Understand the consequences. Build your own future.</p>
+ sheet('REALITY',`<h4 class="mint">The Art of Living</h4><p>Explore the possibilities. Understand the consequences. Build your own future.</p>
  <h3>Observe an entrepreneur</h3><p>Start autonomous journey creates a separate world. Autoplay lets you use an existing business or ask a copilot. In Battle you can compare strategies under shared conditions. Pause to inspect the journal or take control.</p><h3>Start with Arabista</h3><p>Run a Malaysian abaya business. Tap the centre to view companies. The surrounding nodes control your resources. Drag the map to move it and use the target to recenter.</p>
  <h3>Your first month</h3><p>Compare customer demand with production. Adjust prices, choose a project or keep cash in reserve. Advance a day, 30 days or 360 days. Play runs continuously at 1, 7 or 30 days per tick. It pauses for project outcomes and new leads. A manual jump can pass over short offers.</p>
  <h3>Try a different path</h3><p>Use Timelines to branch before a decision. Advance both branches by the same number of days to compare. The lab tests many possible market conditions without touching your timeline.</p>

@@ -8,9 +8,9 @@ const objectives=[
  ['Founder wellbeing',90,'wellbeing points'],['Expertise',80,'knowledge points']]
 function indicators(s){
  let fixed=s.firms.reduce((a,f,i)=>a+economics(s,f,i).fixed,0)*30+s.p.living+s.debt*s.p.apr/1200
- if(s.life)fixed+=Life.household(s)
- return [s.survived,s.streak,s.cash/fixed,autonomy(s)*100,Math.max(0,passive(s)-s.debt*s.p.apr/1200)/Math.max(1,s.p.living)*100,
- ...Array(4).fill(worth(s)),new Set(s.firms.flatMap(f=>f.countries)).size,new Set(s.firms.map(f=>f.k)).size,worth(s)>0&&autonomy(s)>=.7?s.day/360:0,s.health,s.skill]
+ if(s.life)fixed=Life.fixed(s)
+ return [s.survived,s.streak,s.cash/Math.max(1,fixed),s.firms[0].dormant?0:autonomy(s)*100,Math.max(0,passive(s)-s.debt*s.p.apr/1200)/Math.max(1,s.p.living+(s.life?Life.household(s):0))*100,
+ ...Array(4).fill(worth(s)),new Set(s.firms.flatMap(f=>f.countries)).size,new Set(s.firms.map(f=>f.k)).size,!s.firms[0].dormant&&worth(s)>0&&autonomy(s)>=.7?s.day/360:0,s.health,s.skill]
 }
 function milestone(s,goals){
  let v=indicators(s)
@@ -18,7 +18,7 @@ function milestone(s,goals){
 }
 function perform(s,o,goals){
  if(o.type==='time'){
-  let left=o.n
+  let left=s.life?Math.min(o.n,Life.left(s)):o.n
   while(left>0&&s.cash>=0){
    let span=Math.min(left,30-s.day%30)
    run(s,span);left-=span
@@ -30,7 +30,7 @@ function perform(s,o,goals){
  return true
 }
 function simulate(t,skip=-1){
- let s=start(t.init);if(t.world===2)evolve(s);milestone(s,t.goals)
+ let s=start(t.init);if(t.world===2)evolve(s);if(t.ops[0]?.type!=='origin')milestone(s,t.goals)
  for(let j=0;j<t.ops.length;j++){
   let o=t.ops[j]
   if(j===skip)continue

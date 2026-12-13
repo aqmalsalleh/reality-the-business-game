@@ -74,10 +74,14 @@ function choices(s,i=0){
  if(s.debt)add('pay','Capital','Repay debt','Reduce principal and future interest charges.',Math.min(10000,s.debt,Math.max(1000,Math.floor(s.cash))))
  if(s.cash<0)add('rescue','Capital','Restructure','Raise RM 30,000 as emergency debt. Lose 18 reputation across all firms. Available during a cash crisis.',-30000)
  if(s.offer&&s.offer.i===i){let k=s.offer.k;add('offer','Opportunities',offerNames[k],offerEffect[k],{show:1450,bulk:2100,lab:8000,export:2550}[k],3,2,k==='lab'?.32:.09,'',k)}
- if(s.life)for(let x of a){
+ if(s.life){
+ let guard=Life.reserve(s)
+ for(let x of a){
   if(f.dormant&&!['Capital','Knowledge'].includes(x.group))x.locked='Open a workshop in your story first'
   if(x.load+focus(s)>Life.room(s))x.locked='Not enough free time'
-  if(x.cost>0&&s.cash-x.cost<Life.reserve(s))x.locked='Protected reserve'
+  if(x.cost>0&&s.cash-x.cost<guard+s.life.buffer*Life.pending(s,x))x.locked='Protected reserve'
+ }
+
  }
  for(let x of a) x.risk=x.risk?Math.round(100*clamp(x.risk*(1.1-s.skill/140)+.08*(1-s.health/100),.01,.85))/100:0
  return a
@@ -164,7 +168,7 @@ function tick(s){
   if(s.weather)log(s,s.weather<0?'Supply squeeze · inputs +18%, demand −26% for 30 days':'Spending wave · demand +22% for 30 days')
  }
  if(s.offer&&d>s.offer.end)s.offer=null
- if(!s.offer&&d%30===0&&r(5)<.32+s.skill*.003&&d>=s.promo){
+ if(!s.firms[0].dormant&&!s.offer&&d%30===0&&r(5)<.32+s.skill*.003&&d>=s.promo){
   let i=Math.floor(r(6)*s.firms.length),f=s.firms[i],k=s.skill>=30&&r(7)<.33?'lab':f.countries.length?'export':f.stock>5?'bulk':'show'
   s.offer={i,k,end:d+35};log(s,offerNames[k]+' available · '+f.name)
  }
@@ -200,6 +204,7 @@ function tick(s){
   let profit=rev-fee-over-cogs
   s.cash+=rev-fee-over-made*e.cost;s.earnings+=profit;s.revenue+=rev;s.unitCosts+=cogs;s.fees+=fee;s.fixed+=over
   f.made+=made;f.sold+=sold;f.requests+=need;f.profit+=profit;f.sales+=rev
+  if(f.adUntil===d)f.adSpend=0
   f.ads*=.981;f.fans=f.fans*.997+sold*(.4+.45*f.web)
   f.rep=clamp(f.rep+.004*(60+s.skill*.14+f.ops*1.8-f.rep)-.21*(need-sold)/Math.max(1,need),5,100)
   if(!s.rivals)f.rival=clamp(f.rival+.009*((.055+.11*Math.log1p(f.ads)+.11*f.fans/(f.fans+2000)+.022*f.countries.length)/(1+.25*f.ip)-f.rival),0,.68)

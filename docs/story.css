@@ -186,3 +186,67 @@ body.reading{overflow:hidden;background:#091016;color-scheme:dark;--ivory:#fff7e
 }
 #story .togglePlay:hover{background:#ffe2b6;color:#322217}
 @media(prefers-reduced-motion:reduce){#page .fadeIn,.thinking{animation:none!important}}
+
+/* Life chapters */
+.still:is(.house,.legacy,.family,.civic)>div{background-image:url('art/life.webp')}
+.still.house>div{background-position:100% 0}
+.still.civic>div{background-position:0 100%}
+.still.legacy>div{background-position:100% 100%}
+#story.cover h1{font-size:clamp(48px,5.1vw,92px)}
+#story .outline small{display:block;font-size:.82rem;color:#ccc7c1;font-weight:400;letter-spacing:0;margin-top:3px}
+#story .outline:hover small{color:#322217}
+.progress4{color:#dce2e2;font-size:.85rem;font-weight:450;gap:15px;min-height:36px;justify-content:flex-start;width:100%}
+.progress4 i{width:80px;height:4px;background:#ffffff32;border-radius:10px;overflow:hidden}
+.progress4 b{height:100%;display:block;background:var(--sun)}
+.effects4{display:flex;gap:28px;padding:6px 0 15px}
+.effects4 div{display:grid;gap:4px}
+.effects4 small{font-size:.84rem;color:#dfdfda}
+.effects4 b{font-variant-numeric:tabular-nums;color:var(--sun);font-size:clamp(18px,1.8vw,28px);font-weight:550;animation:arrival4 .7s ease-out both}
+.effects4 div+div b{animation-delay:.16s}
+@keyframes arrival4{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+#page article:has(.progress4) h1{margin-top:9px}
+#page article:has(.progress4) p{margin-bottom:10px}
+#page article:has(.progress4) #readingControls{margin-top:12px}
+.write4{width:100%;border:1px solid #fac0798c;min-height:45px;border-radius:13px;color:var(--sun);background:#392b228a;margin-bottom:10px;font-size:1rem;gap:9px}
+.lifeform .twins{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.lifeform label{min-width:0;color:#dddcd5;font-size:.93rem;margin:11px 0}
+.lifeform input:not([type=file]),.lifeform select,.lifeform textarea{box-sizing:border-box;min-width:0;max-width:100%;background:#0b1219;border:1px solid #63707b96;color:#fff6e8;border-radius:12px;font:inherit;font-size:1rem;padding:12px;width:100%;margin-top:6px}
+.lifeform textarea{resize:vertical;line-height:1.5}
+.lifeform summary{font-size:1rem}
+.storymenu p,.lifeform p{font-size:1rem;line-height:1.55}
+.lifeform h3,.lifeLead{font:1.42rem var(--script);letter-spacing:-.015em;color:var(--sun);margin:23px 0 8px}
+.lifeform .big{margin-top:14px}
+.lifeform .row{gap:15px;font-size:.91rem;white-space:normal;line-height:1.48}
+.lifeform .row b{text-align:right}
+#warning4,.lifeform .bad{color:#ffbcac}
+#quote4{border-top:1px solid #f9ce962e;margin-top:18px}
+#quote4 p{font-size:.95rem}
+.lifeform [hidden]{display:none}
+#story.picking:has(.write4){--picture:36%;--shade:15%}
+@media(max-width:850px),(max-aspect-ratio:1/1){
+ #story.cover h1{font-size:clamp(32px,10.7vw,70px)}
+ #story.view:has(.effects4){--picture:53%;--shade:26%}
+ .progress4{min-height:30px;font-size:.82rem}
+ .effects4{padding-block:5px 9px}
+ #story.picking:has(.write4) .option{min-height:52px;padding:8px 11px}
+ #story.picking:has(.write4) .option span{font-size:.92rem}
+ #page article:has(.progress4) h1{font-size:clamp(30px,8.5vw,55px)}
+ #page article:has(.progress4) p{font-size:clamp(16px,4.2vw,20px);line-height:1.43}
+ #story.picking #page article:has(.progress4) h1{font-size:clamp(27px,7.7vw,45px);margin:5px 0 9px}
+ #story.picking #page article:has(.progress4) p{margin-bottom:6px}
+ #story.picking #page article:has(.progress4) #readingControls{margin-top:5px}
+ .effects4 small{font-size:.82rem}
+ .manualNext .take{padding-inline:13px}
+ .manualNext .major{width:auto;flex:1}
+ #story.view .where{letter-spacing:.08em}
+}
+@media(max-width:850px) and (max-height:740px){
+ #story.view:has(.effects4){--picture:42%;--shade:14%}
+ #story.picking:has(.write4){--picture:25%;--shade:10%}
+ .picking .progress4{min-height:23px}
+ .write4{min-height:40px;margin-bottom:6px}
+ #story.picking:has(.write4) .option{padding:6px 9px}
+ #page article:has(.progress4) h1{margin:3px 0 7px}
+ .manualNext .major{min-height:45px}
+}
+@media(prefers-reduced-motion:reduce){.effects4 b{animation:none}}

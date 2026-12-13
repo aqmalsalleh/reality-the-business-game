@@ -1,0 +1,36 @@
+# The Art of Living
+
+## A turn
+
+New stories record an origin command in the existing timeline. Old journeys keep their previous rules. In `docs/story.js`, a fresh watch session starts paused. The first Continue requests a plan from `pilot-worker.js`. The next commits the proposal and runs up to 90 days. Extra scenes show recorded developments, with no extra time passing. Replay reads those scenes. What if copies the command prefix from before the selected decision. Browser storage and complete exports include the original and its branches. Keep exported files private.
+
+In `docs/tale.js`, `proposal` and `receipt` separate the proposed move from the observed result. `Life.deltas` selects at most two changes. The detailed review compares the same dates against waiting under matching shocks where both paths lasted. This one-turn difference cannot attribute all later success to an individual move. New family, home, council and succession illustrations share a compressed four-scene atlas in `docs/art/life.webp`. They are illustrative and do not represent actual people.
+
+## Decisions in your words
+
+`docs/intent.js` recognises common English phrases, basic number words, amounts like RM2,500 and 25k, durations and simple conditions. It makes an editable proposal. Written input stays in the browser. There is no external inference, code execution or connection to business systems. Examples include
+
+- Set the price to RM159 and hire three tailors at RM2,500 a month
+- Borrow RM20,000 then buy land for RM30,000 and keep RM10,000 in reserve
+- Send my children to private school and keep six months in reserve
+- Work six hours a day and prepare my eldest to take over
+- Volunteer two hours a day
+
+The vocabulary is finite. Check every proposed amount, target, order and time unit. The interpreter may misunderstand unfamiliar wording, ignore qualifiers or supply defaults. Rephrase an unrecognised clause or use the catalogue. The default business is the first. Change the business on supported forms. Conditional cash checks apply once and reserves gate new spending. There is no arbitrary future scripting. A qualifying political request can start a candidacy, otherwise it proposes service first. Gradual changes require another decision later. Creating or acquiring other companies still uses the sector offers in All business moves.
+
+`Life.defs` specifies each field and range. `Life.quote` tests up to ten different action kinds in order on a copy. A failed check commits nothing. Review can change the price, staff, wages, schedule, investment, land share and other terms. `applyStep` checks eligibility, funds, time and the resulting reserve. `finish` settles delayed projects separately. Several projects may have different results within a single plan.
+
+## Model and limitations
+
+These are fictional modelling choices. All money is RM. Months have 30 days and years have 360. Age 90 is a convenient review point. There is no mortality forecast. User-selected durations can be extended. Cash exhaustion suspends trading and can require a recovery decision. A transfer changes the protagonist, keeping the calendar and destination.
+
+- `docs/engine.js` values the household at cash + rental portfolio + equipment + inventory at cost + personal property and construction − debt. The same value is starting wealth + cumulative profit + job income − withdrawals. Interest and depreciation reduce profit. Principal transfers affect cash and debt equally. This is consolidated book wealth. A purchase at cost exchanges assets. Sale of a V4 holding realises 95% of book value. Vehicle wear is 0.9% monthly. Rentals earn a fixed gross 4.5% yearly. This model omits tax, property appreciation, real lending contracts and separate household bank accounts.
+- `docs/life.js` reserves the larger of a cash floor and months times estimated bills, including commitments if completed. Operating losses and variable production costs can still exhaust the reserve. Land use is a fraction of one plot. A factory takes 180 days and a home 270. Construction has 9% failure probability with 60% recovery. Successful factory stations are the smaller of budget divided by 8,000 rounded down and land value times percentage points divided by 500,000 rounded up, at least one. They require staff. Projects can finish after the original review if the player extends time.
+- Custom hiring takes 14 days and costs 1,750 per recruit. Wages replace the sector default for those hires. Part-time production staff contribute half an ordinary worker before morale. Hiring risk increases with group size and below-benchmark pay, bounded between 2.5% and 45%. Production adjusts by a bounded logarithmic wage effect per hire. Staffing reductions use group averages. Advertising benefits saturate with spending. Automation improves throughput with diminishing returns and adds daily overhead.
+- Work competes for 14 waking hours with family, a six-hour paid job, service and mentoring. Household expenses include 360 per month per minor, tuition, maintenance, leisure and 500 per retired generation. Wellbeing and family bonds adjust gradually with time together, workload and living conditions. Learning gains shrink with remaining skill headroom and vary by study type, care and seeded uncertainty. Adult courses last 12 or 36 months. Qualification probability is capped at 95%. Interests describe children. They have no independent economic simulation.
+- The fictional River Council requires 32 trust and two hours of daily service before candidacy. Trust grows with sustained service and can erode from conflicts. Election odds depend on trust, service and dependence of businesses on the founder, bounded between 3% and 88%. Gifts never buy votes. A term lasts three years. Succession passes the undivided estate and obligations to one prepared adult child. A qualification, skill of 45 or 12 mentoring months qualifies. The view then follows their new household. Siblings and spouses do not have independent estates.
+- `docs/intelligence.js` retains the existing competitor model, Gumbel sampling, particle planning and matched scenario evaluation described in [the V2 notes](INTELLIGENCE.md). `forecast` varies simulated demand, costs and elasticity by up to 8% within bounds on matched paths. `plan` truncates search to the time remaining. `Life.options` adds selected feasible life actions. `Life.score` adds goal-weighted family, learning, trust, leisure and succession values and penalises cash shortfalls according to risk preference. These points affect evaluation only. The planner samples a subset of legal terms and replans each turn. It does not solve a lifetime optimum. V2 benchmarks describe the earlier game. No new research performance claim is made.
+
+## Focused checks
+
+`node life-test.js` covers English plans, infeasibility, project commitments, ownership, employment, education, office, transfer, confirmation, exact endpoints, extension, branching, repayment, insolvency and save reconstruction. `node test.js` and `node story-test.js` cover inherited accounting, the strategy lab, storytelling and older saves. Browser checks used simulated portrait frames and desktop Chrome. No physical iPhone test was performed.

@@ -32,7 +32,28 @@ const household=s=>{
  let l=s.life
  return l?l.kids.reduce((a,k)=>a+(k.age<216?360:0)+k.fee,0)+l.retired*500+l.joy+(l.home*.009+l.land*.004+l.car*.04+l.factory*.015)/12:0
 }
-const fixed=s=>s.p.living+household(s)+s.firms.reduce((x,f,i)=>x+economics(s,f,i).fixed*30,0)+s.debt*s.p.apr/1200+Math.min(s.debt,s.life.payment)
+// Reserve as if open projects succeeded. Include recurring commitments only once.
+function pending(s,j){
+ let f=s.firms[j.i],a=j.spec
+ if(a){
+  let [x,y]=a.v
+  switch(a.k){
+   case 'hire':return x*y
+   case 'stations':return 420*x
+   case 'tech':return 1170
+   case 'factory':return 420*stations(s.life,x,y)+y*.015/12
+   case 'build':return y*.009/12
+   case 'renovate':return .8*x*.009/12
+   default:return 0
+  }
+ }
+ if(j.id==='buy'||j.id==='launch'){
+  let n=j.id==='buy'?4:j.arg?2:3
+  return 30*(65+n*(sectors[j.arg][5]+14)+(j.arg?0:9.2))
+ }
+ return 30*({hire:sectors[f.k][5],mgr:175,line:28,auto:39,ip:35,new:24,world:96,web:92*.35*(1-f.web),offer:j.arg==='lab'?39:0}[j.id]||0)
+}
+const fixed=s=>s.jobs.reduce((a,j)=>a+pending(s,j),0)+s.p.living+household(s)+s.firms.reduce((x,f,i)=>x+economics(s,f,i).fixed*30,0)+s.debt*s.p.apr/1200+Math.min(s.debt,s.life.payment)
 const reserve=s=>Math.max(s.life.floor,s.life.buffer*fixed(s))
 function news(s,title,body,art){
  if(s.fast)return
@@ -50,7 +71,7 @@ function daily(s){
  let wear=l.car*.009
  l.car-=wear;s.earnings-=wear;s.wear+=wear
  let stress=Math.max(0,burden(s)+focus(s)-room(s)),care=l.family
- let happy=clamp(51+9*care+10*Math.log1p(l.joy/400)+(l.home?5:0)+(l.car?2:0)-stress*3,5,100)
+ let happy=clamp(51-24*Math.max(0,1-s.p.living/1500)+9*care+10*Math.log1p(l.joy/400)+(l.home?5:0)+(l.car?2:0)-stress*3,5,100)
  s.health=clamp(s.health+.12*(happy-s.health)-Math.max(0,l.age/12-63)*.026,0,100)
  l.bond=clamp(l.bond+.09*(clamp(32+18*care-stress*3,5,100)-l.bond),0,100)
  for(let [i,k] of l.kids.entries()){
@@ -112,7 +133,7 @@ const defs={
  build:['Property','Build a home','house','Nine months to complete. Requires unused land.',()=>[fields('Share of the plot · %',Math.min(50,100-s.life.used)||1,1,100-s.life.used||1),cash(80000,15000)]],
  renovate:['Property','Renovate your home','house','Two months. Most of the budget improves the property, 20% is consumed.',()=>[cash(8000,1000)]],
  sell:['Property','Sell an asset','house','Sell the selected holding at 95% of book value.',()=>[pick('Holding',0,['Rental portfolio','Home','Vacant plot','Vehicle'])]],
- budget:['Life','Set household spending','house','Set core living expenses separately from children, upkeep and leisure.',s=>[cash(s.p.living,0,50000,'Per month · RM')]],
+ budget:['Life','Set household spending','house','Below RM1,500 a month, essentials suffer and wellbeing can fall. Children, upkeep and leisure cost extra.',s=>[cash(s.p.living,0,50000,'Per month · RM')]],
  car:['Life','Buy a vehicle','house','Upkeep costs 4% a year. The vehicle loses 0.9% of its value each month.',()=>[cash(28000,3000)]],
  travel:['Life','Take a trip','rest','Time away from work can help you recover and reconnect.',()=>[cash(2500,200),fields('Days away',7,1,60)]],
  hobby:['Life','Take up a hobby','rest','Monthly leisure spending can improve wellbeing. Extra spending has diminishing effects.',()=>[cash(250,0,10000,'Per month · RM')]],
@@ -149,13 +170,13 @@ function applyStep(s,a){
  check(allowed(s,k),'This needs a different starting position. Check your assets, business or family.')
  const [group,title,art,hint]=defs[k],fs=form(s,k,i)
  check(fs.length===v.length,'Check the missing amounts.')
- fs.forEach((m,j)=>check(m.options?Number.isInteger(v[j])&&m.options[v[j]]!=null:num(v[j],m.min,m.max)&&(m.step===.01||Number.isInteger(v[j])),m.label+(m.options?' needs a selection.':' must be between '+m.min+' and '+m.max+'.')))
+ fs.forEach((m,j)=>check(m.options?Number.isInteger(v[j])&&m.options[v[j]]!=null:num(v[j],m.min,m.max)&&(m.step===.01?Math.abs(v[j]*100-Math.round(v[j]*100))<1e-6:Number.isInteger(v[j])),m.label+(m.options?' needs a selection.':' must be between '+m.min+' and '+m.max+'.')))
  let [x,y,z,u]=v,before=s.cash,text=title,delay=0,risk=0,load=0
  function personal(cost){s.cash-=cost;s.draws+=cost;l.personal+=cost}
  function project(cost,days,hours,odds=0,cap=0){
   check(!s.jobs.some(b=>b.id==='v4'+k&&b.i===i),'That project is already underway.')
   delay=days;load=hours;risk=odds
-  s.jobs.push({id:'v4'+k,spec:a,i,label:title,cost,load,risk,end:s.day+days,cap,arg:null})
+  s.jobs.push({id:'v4'+k,spec:a,i,label:title,cost,load,risk,started:s.day,days,end:s.day+days,cap,arg:null})
   s.cash-=cost
   s.plant+=cap
   if(['build','factory','renovate'].includes(k))l.building+=cost
@@ -232,12 +253,15 @@ function quote(s,steps,commit=false){
    let item=applyStep(d,a);items.push(item)
    check(d.cash>=0||['sell','borrow'].includes(a.k),'You need '+R(d.cash)+' more cash at this step.')
   }
+  check(!(seen.has('borrow')&&seen.has('repay')),'Choose either a new loan with monthly payments or an immediate repayment.')
+  check(!seen.has('inherit')||steps.length===1,'Make succession a separate decision so you can review the whole transfer.')
   let guard=reserve(d),due=fixed(d)-fixed(s)
   check(d.cash+.01>=guard||d.cash>=s.cash&&due<=.01&&!seen.has('buffer'),'To protect your reserve, you need another '+R(guard-d.cash)+'.')
   let label=items.map(x=>x.text).join(' · '),cost=s.cash-d.cash
   let a={id:'life-'+steps[0].k,type:'life',steps,label,i:steps[0].i,cost,days:Math.max(...items.map(x=>x.delay)),risk:1-items.reduce((v,a)=>v*(1-a.risk),1),load:items.reduce((n,x)=>n+x.load,0),desc:items[0].hint,art:items[0].art,group:defs[steps[0].k][0]}
+  let change=worth(d)-worth(s)
   if(commit){Object.assign(s,d);log(s,label)}
-  return {a,items,due,guard,after:d.cash,change:worth(d)-worth(s)}
+  return {a,items,due,guard,after:d.cash,change}
  }catch(e){return {error:e.message}}
 }
 const stations=(l,x,y)=>Math.max(1,Math.min(Math.floor(y/8000),Math.ceil(l.land*x/500000)))
@@ -276,8 +300,9 @@ function finish(s,j,fail){
 function context(s){
  let l=s.life,k=l.kids[0],m=Math.floor(l.age/12)
  if(l.building)return ['A work in progress','You have '+R(l.building)+' tied up in construction. The project is still underway. How much can you spend while you wait?','house']
- if(l.role===0&&s.firms[0].dormant)return ['Life on a salary','You earn '+R(l.income)+' a month. Your household needs about '+R(s.p.living+household(s))+' before interest. Do you build savings first, or put money into a business?','city']
+ if(l.role===0&&s.firms[0].dormant)return [l.income?'Life on a salary':'A fresh start','You earn '+R(l.income)+' a month from employment. Your household needs about '+R(s.p.living+household(s))+' before interest. Do you build savings first, or put money into a business?','city']
  if(s.cash<fixed(s))return ['A tight month','You have '+R(s.cash)+' available. One month of regular bills comes to about '+R(fixed(s))+'. What can you afford to risk?','rain']
+ if(l.age>=60*12&&k?.age>=216&&s.day%360===90)return ['Who comes next?','Your eldest is '+Math.floor(k.age/12)+' and drawn to '+k.interest+'. You can keep running things, prepare a successor or give a qualified adult child the estate, debts included.','legacy']
  if(s.day===0)return ['The first page','At '+m+', you run '+s.firms[0].name+' in Kuala Lumpur. '+(k?'Your eldest is '+Math.floor(k.age/12)+'. ':'')+'You have '+R(s.cash)+' in cash. '+['How will you divide your time?','Where will you invest first?','What would give your family a better start?','What would you do with a little more time?','How much time can you give to your community?','What do you want to leave behind?'][l.goal],k?'family':'begin']
  if(l.limit-s.day<=90)return ['The last stretch','Only '+(l.limit-s.day)+' days remain in this chapter. You have '+R(s.cash)+' available and owe '+R(s.debt)+'. How would you like to finish?','legacy']
  if(s.day%270===0&&k)return ['A life of their own','Your eldest is '+Math.floor(k.age/12)+' and interested in '+k.interest+'. '+(k.age>=216?'They could pursue further study or prepare to lead the business.':'Each hour you give to the family is one less hour available for work.'),k.age>=216?'legacy':'family']
@@ -292,11 +317,11 @@ function options(s){
   let {a}=quote(s,[step(s,k,v)])
   if(a)out.push({...a,bias})
  }
- if(f.dormant&&s.cash>=14000)add('studio',[12000],3)
+ if(f.dormant&&s.cash>=9000)add('studio',[s.cash>=14000?12000:6000],3)
  if(!f.dormant){
   if(f.lines>f.n)add('hire',[Math.min(f.lines-f.n,3),3500,0,0],2.2)
   if(s.cash>30000)add('tech',[],1.2)
-  if(!f.adSpend&&economics(s,f,0).capacity>economics(s,f,0).demand)add('marketing',[1200,0,3],2)
+  if((!f.adSpend||f.adUntil<=s.day)&&economics(s,f,0).capacity>economics(s,f,0).demand)add('marketing',[1200,0,3],2)
   if(f.n>=f.lines&&s.cash>25000)add('stations',[1],1)
  }
  if(l.bond<75&&l.family<4)add('time',[4],l.goal===2?4:1.4)
@@ -304,8 +329,12 @@ function options(s){
  if(l.trust>=32&&l.service>=2&&!l.office)add('election',[],l.goal===4?4:1.3)
  if(l.kids.some(k=>k.age>=48&&k.age<216&&!k.school))add('school',[1,800,0],l.goal===2?4:1)
  if(l.kids.some(k=>k.age>=216&&!k.grad&&!k.school))add('school',[5,450,0],l.goal===5?4:1)
+ if(l.goal===5&&l.age>=60*12&&l.kids[0]?.age>=216)add('inherit',[0],3)
  if(!l.mentor&&l.kids[0]?.age>=144)add('mentor',[],l.goal===5?4:.9)
- if(s.cash>50000&&!l.home&&s.cash>160000)add('home',[120000],1)
+ if(!f.dormant&&!l.land&&s.cash>120000&&l.goal===5)add('land',[30000],1.4)
+ if(l.land&&l.used<=50&&s.cash>65000&&!l.building&&f.n>=f.lines)add('factory',[50,25000],1.6)
+ if(l.goal===3&&l.joy===0&&s.cash>40000)add('hobby',[250],1.7)
+ if(!l.home&&s.cash>160000)add('home',[120000],1)
  if(s.cash>30000&&s.health<87)add('travel',[1800,6],l.goal===3?3.6:.8)
  if(s.cash>50000)add('rent',[Math.floor(s.cash*.2)],l.goal===3?3:1)
  if(l.income&&s.cash>100000&&!f.dormant&&free(s)<.7)add('quit',[],1)
@@ -313,7 +342,7 @@ function options(s){
 }
 function score(s){
  const l=s.life,g=l.goal,k=l.kids
- let family=l.bond*110+k.reduce((a,c)=>a+c.skill*170+c.bond*33+Math.min(18,c.practice)*140+(c.grad?7000:0),0)
+ let family=Math.min(3,l.gen-1)*12500+l.bond*110+k.reduce((a,c)=>a+c.skill*170+c.bond*33+Math.min(18,c.practice)*140+(c.grad?7000:0),0)
  let publicValue=l.trust*230+(l.office?10000:0)
  let rest=s.health*220+freedom(s)*1600+Math.min(4,l.trips)*1500+(l.home?6000:0)
  let penalty=Math.max(0,Math.max(reserve(s),fixed(s)*(3-l.risk))-s.cash)
@@ -322,7 +351,27 @@ function score(s){
 function describe(s,a){
  let q=quote(s,a.steps),z=q.a
  if(!z)throw Error(q.error)
- return {k:'life',title:z.label,art:z.art,cost:z.cost?(z.cost<0?'+':'')+R(z.cost):'',hint:z.desc,reason:z.desc}
+ if(a.steps.length>1)return {k:'life',title:'Your plan in motion',art:z.art,cost:(z.cost<0?'+':'')+R(z.cost),hint:'Coordinated decision',reason:z.label}
+ let l=s.life,k=a.steps[0].k,f=s.firms[a.i],v=economics(s,f,a.i)
+ let family=l.kids.filter(x=>x.age>=48&&x.age<216).length
+ let reason={
+  school:a.steps[0].v[0]>=3?'A course could give an adult child more options, including a chance to take over. You pay fees even if they do not qualify.':'You have '+family+' school-age '+(family===1?'child':'children')+'. You’re willing to take on regular fees for a chance to build their skills.',
+  time:'You currently set aside '+l.family+' hours a day for family. More time together could strengthen those ties, leaving fewer hours for the business.',
+  serve:'Public trust stands at '+Math.round(l.trust)+' out of 100. To earn a place on the ballot, you need at least 32 and time spent serving the community.',
+  election:'With trust at '+Math.round(l.trust)+' and '+l.service+' hours of service a day, you can run for council. Winning would mean three years of public duties.',
+  travel:'Your wellbeing stands at '+Math.round(s.health)+' out of 100. You take time away to recover. That leaves less time for work.',
+  studio:'You put part of your '+R(s.cash)+' into a workshop. It gives you a chance to earn from sales, but wages and upkeep start right away.',
+  hire:'You have '+f.n+' workers and '+f.lines+' stations. A larger team could fill idle stations. If hiring succeeds, payroll rises by '+R(q.due)+' per month.',
+  stations:'Your team has '+f.n+' workers and '+f.lines+' stations. More equipment makes room for growth, but it needs people to use it.',
+  marketing:'You could handle about '+Math.round(v.capacity)+' orders per day against demand of about '+Math.round(v.demand)+'. You’re trying to bring in more buyers. You pay for the ads even if sales stay flat.',
+  tech:'The team can currently make about '+Math.round(v.capacity)+' units a day. You’re trying to raise output without adding staff. A successful upgrade costs RM39 a day to run.',
+  rent:'You turn some of your cash into a rental income stream. The new holding would bring in about '+R(z.cost*.045/12)+' each month, but selling costs 5%.',
+  home:'You could own a place of your own and have '+R(q.after)+' left in cash. Upkeep would cost about '+R(q.due)+' a month.',
+  quit:'You give up '+R(l.income)+' a month in exchange for six hours a day. The business will have to carry more of the household bills.',
+  mentor:'Your eldest is '+Math.floor((l.kids[0]?.age||0)/12)+' and drawn to '+l.kids[0]?.interest+'. An hour together each day can prepare them for a future handover.'
+ }[k]||z.desc
+ let hint=({school:'Monthly fees, with no guaranteed qualification',serve:'Build trust with time away from work',travel:'Rest while the team manages',time:'Less time for work, more time together',rent:'Earn rent but tie up cash',studio:'Pay for equipment and start a payroll',mentor:'One hour a day to share your experience'})[k]||z.desc
+ return {k:'life',title:z.label,art:z.art,cost:z.cost?(z.cost<0?'+':'')+R(z.cost):'',hint,reason}
 }
 function outcome(s,old,a){
  let l=s.life,k=a.steps[0].k,changes=l.news.filter(e=>e.day>old.day)
@@ -331,6 +380,7 @@ function outcome(s,old,a){
  if(l.building)return ['Still taking shape','Work continues. '+R(l.building)+' remains invested in construction. '+(100-l.used)+'% of the plot is still free.','house']
  if(k==='price')return ['At the new price',s.firms[a.i].name+' filled '+(s.firms[a.i].sold-old.firms[a.i].sold)+' of '+(s.firms[a.i].requests-old.firms[a.i].requests)+' orders at RM'+a.steps[0].v[0]+' each.','parcels']
  if(k==='hire'||k==='tech'||k==='stations'||k==='travel')return ['The wait continues','There is still time left on the commitment you made. The result is yet to come.',a.art]
+ if(k==='quit')return ['A day of your own','You no longer earn a salary. Leaving the job has freed six hours each day. Your household will have to rely on other income or savings.','city']
  if(k==='school')return ['A different education','Your family now spends '+R(l.kids.reduce((v,c)=>v+c.fee,0))+' per month on education. Skills develop over time and qualifications remain uncertain.','family']
  if(k==='serve'||k==='election')return ['Showing up','You are giving '+l.service+' hours each day to public work. Your community trust now stands at '+Math.round(l.trust)+' out of 100.','civic']
  if(k==='inherit')return ['A new generation','You now play the successor, aged '+Math.floor(l.age/12)+'. The estate changed hands with its debts intact. Your household now supports '+l.retired+' retired generation'+(l.retired===1?'':'s')+'.','legacy']
@@ -338,13 +388,18 @@ function outcome(s,old,a){
  if(['land','home','car','rent','sell'].includes(k))return ['What you own','You hold '+R(book(l)+s.assets)+' in property and vehicles, including construction. '+(k==='sell'?'Selling cost 5% of the asset’s book value.':'The purchase converted cash into an asset.'),a.art]
  if(['time','child','marry','mentor'].includes(k))return ['Time together','You have '+l.kids.length+' children. You set aside '+l.family+' hours each day for family. Your sense of connection is at '+Math.round(l.bond)+' out of 100.','family']
  if(k==='marketing')return ['A chance to be seen',s.firms[a.i].name+' received '+(s.firms[a.i].requests-old.firms[a.i].requests)+' orders over this period. Marketing is one of several influences on demand.',a.art]
- return ['Life moves on',a.label+'. You have '+R(s.cash)+' available and your wellbeing now stands at '+Math.round(s.health)+' out of 100.',a.art]
+ return ['Life moves on',a.label+'. You have '+(s.cash<0?'a shortfall of ':'')+R(s.cash)+(s.cash<0?'':' available')+' and your wellbeing now stands at '+Math.round(s.health)+' out of 100.',a.art]
 }
 function deltas(s,o,a){
  let l=s.life,p=o.life,f=s.firms[a.i],b=o.firms[a.i],rows=[]
  function push(name,v,u='RM'){if(Math.abs(v)>=.5)rows.push([name,Math.round(v),u])}
  let k=a.steps?.[0].k||a.id
- if(k==='borrow'||k==='loan')push('Borrowed',-a.cost)
+ if(a.steps?.length>1){
+  let loan=a.steps.find(x=>x.k==='borrow'),paid=a.steps.find(x=>x.k==='repay')
+  if(loan)push('Borrowed',loan.v[0])
+  if(paid)push('Principal paid',-paid.v[0])
+  push(loan||paid?'Other cash upfront':'Cash upfront',-a.cost-(loan?.v[0]||0)+(paid?.v[0]||0))
+ }else if(k==='borrow'||k==='loan')push('Borrowed',-a.cost)
  else if(k==='repay'||k==='pay')push('Principal paid',-a.cost)
  else if(a.cost)push(a.cost<0?'Cash received':(['rent','land','car','home','factory','stations','asset','build','line'].includes(k)?'Cash invested':'Cash paid'),-a.cost)
  push('Team',f.n+f.mgr-b.n-b.mgr,'')
@@ -352,7 +407,7 @@ function deltas(s,o,a){
  if(['serve','election'].includes(k))push('Public trust',l.trust-p.trust,'')
  if(['time','travel','child','marry'].includes(k))push('Family bond',l.bond-p.bond,'')
  if(['hobby','travel','hours','rest'].includes(k))push('Wellbeing',s.health-o.health,'')
- if(k==='school')push('Learning',l.kids.reduce((v,c,i)=>v+c.skill-p.kids[i].skill,0),'')
+ if(k==='school')push('Learning',l.kids.reduce((v,c,i)=>v+c.skill-(p.kids[i]?.skill??c.skill),0),'')
  if(a.type==='policy'||k==='price'||k==='marketing'||k==='ads')push('Revenue',s.revenue-o.revenue)
  push('Debt',s.debt-o.debt)
  push('Asset value',book(l)+s.assets-book(p)-o.assets)
@@ -361,7 +416,7 @@ function deltas(s,o,a){
  push('Cash change',s.cash-o.cash)
  return rows.slice(0,2)
 }
-return {defaults4,defs,fields,form,step,quote,origin,aims,routes,schools,fees,allowed,book,room,freedom,household,fixed,reserve,clone,daily,closeDay,finish,context,options,score,describe,outcome,deltas,
+return {defaults4,defs,fields,form,step,quote,origin,aims,routes,schools,fees,allowed,book,room,freedom,household,pending,fixed,reserve,clone,daily,closeDay,finish,context,options,score,describe,outcome,deltas,
  left:s=>s.life?Math.max(0,s.life.limit-s.day):Infinity}
 })()
 if(typeof module!=='undefined')module.exports=Life

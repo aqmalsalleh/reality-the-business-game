@@ -1,17 +1,16 @@
-# REALITY V3 — Your Life, Your Decisions
+# REALITY V4 — The Art of Living
 
-[Play on GitHub Pages](https://aqmalsalleh.github.io/reality-the-business-game/) · [Story design and verification](STORY.md) · [Intelligence, mathematics and benchmark results](INTELLIGENCE.md) · [Original release](https://github.com/aqmalsalleh/reality-the-business-game/tree/recovery/v1)
+[Play on GitHub Pages](https://aqmalsalleh.github.io/reality-the-business-game/) · [Life model and decision language](LIVING.md) · [V3 story design](STORY.md) · [V2 intelligence, mathematics and benchmarks](INTELLIGENCE.md)
 
-A single-player strategy game starting with a fictional Malaysian fashion business. Simulated outcomes are for exploration only. The game has no connection to actual shops, customers, accounts or payment systems.
+One life. Infinite possibilities. Explore a fictional life in Malaysia, from your first paycheque or workshop to a possible handover across generations. The game has no connection to real shops, customers, accounts or payment systems.
 
 ## Start playing
 
-- **Watch a journey** starts a fresh story in Kuala Lumpur. A local planner chooses the next move. Watch the decision, then see how it turned out. Tap **Why?** for the reasoning or **Details** for the accounts.
-- **Play my story** gives you the choice. Each turn covers up to three months. **More options** includes other available projects and companies.
-- **Take control** lets you replace a proposed move before money changes hands. **Watch from here** hands the same business back to the entrepreneur.
-- The arrows turn the page. Tap **1×** to cycle through faster and slower reading speeds. The book opens **Story so far**, where you can reread a scene or replay the journey.
-- **What if?** keeps your original path and starts a new one before the choice. **Menu → My journeys** opens either version. **Continue journey** resumes your active save.
-- **Menu → Create a journey** offers optional personality, market, planning depth and repeatable seeds. **Menu → Advanced** contains the original game and all its tools.
+- **Watch a journey** picks a new starting life. Tap **Continue** to see the AI’s proposal. Read the trade-off. Tap **Continue** again to commit and advance up to three months. **Change decision** lets you intervene. The small play button switches on continuous viewing.
+- **Shape my life** sets your age, starting situation, family, ambition and end date. Choose **Make my choices** or **Watch this life**.
+- **Write my own decision** opens the English interpreter. Try “Buy land for RM30,000 and build a factory on half of it for RM25,000”. Check the terms, adjust them and tap **Confirm & continue**. **All choices** opens the full catalogue.
+- Tap the age and progress line to see family, property, finances and commitments. Review and extend a finished journey. **What if?** starts another path and preserves your original. The book opens saved scenes.
+- **Menu → My journeys** lists existing saves. **Menu → Advanced** includes the classic V3 journey and the tools below. A [V3 recovery branch](https://github.com/aqmalsalleh/reality-the-business-game/tree/recovery/v3) preserves the previous release.
 
 ## Inside the advanced game
 
@@ -32,6 +31,6 @@ The V2 recovery point is [29d715c](https://github.com/aqmalsalleh/reality-the-bu
 
 ## Development
 
-Serve `docs/` over HTTP or HTTPS so workers can load. `node test.js` runs the original accounting and lab tests. `node verify.js` checks V2, replay, rivals and migration. `node story-test.js` checks the narrative against the economic records and the original V2 turn implementation. `node benchmark.js` repeats the held-out experiment and rewrites [benchmarks.json](benchmarks.json), including machine-dependent timings.
+`node life-test.js` covers V4 decisions, balances, endpoints, succession and replay. Serve `docs/` over HTTP or HTTPS so workers can load. `node test.js` runs the original accounting and lab tests. `node verify.js` checks V2, replay, rivals and migration. `node story-test.js` checks the narrative against the economic records and the original V2 turn implementation. `node benchmark.js` repeats the held-out experiment and rewrites [benchmarks.json](benchmarks.json), including machine-dependent timings.
 
 The model, planner and journal are independent JavaScript modules. See [the technical notes](INTELLIGENCE.md) for exact functions, sources, measured outcomes and limitations.

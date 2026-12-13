@@ -103,7 +103,7 @@ function available(s,p,history){
    if(Math.abs(price-f.price)<.01)continue
    list.push({type:'policy',price,i,effort:s.effort,goal:f.goal,cost:0,days:0,load:0,risk:0,label:'Set price to '+Math.round(100*price)+'%'})
   }
-  if(!i)for(let effort of [5,8,10])if(effort!==s.effort&&effort>=focus(s))list.push({type:'policy',price:f.price,i,effort,goal:f.goal,cost:0,days:0,load:0,risk:0,label:'Work '+effort+' hours a day'})
+  if(!i)for(let effort of [5,8,10])if(effort!==s.effort&&effort>=focus(s)&&(!s.life||effort<=Life.room(s)))list.push({type:'policy',price:f.price,i,effort,goal:f.goal,cost:0,days:0,load:0,risk:0,label:'Work '+effort+' hours a day'})
  }
  if(s.life)list.push(...Life.options(s))
  let recent=history.slice(-3)
@@ -247,7 +247,7 @@ function explain(s,r){
  let a=r.action,f=s.firms[a.i],v=economics(s,f,a.i)
  let gap=v.demand-v.capacity,margin=v.price*(1-v.channel)-v.cost
  let observed=f.name+' has '+round(v.demand)+' potential orders/day and capacity for '+round(v.capacity)+'. Cash is '+cash(s.cash)+'.'
- let issue=f.dormant?'Your job pays '+cash(s.life.income)+' each month. The workshop is not open yet.':s.cash<20000?'Cash is below the RM 20,000 reserve target.':margin<0?'At current input costs, each sale loses '+cash(-margin)+' before overhead.':
+ let issue=f.dormant?'Your job pays '+cash(s.life.income)+' each month. The workshop is not open yet.':s.cash<20000?(s.life?'Cash is below RM 20,000. Your protected reserve is '+cash(Life.reserve(s))+'.':'Cash is below the RM 20,000 reserve target.'):margin<0?'At current input costs, each sale loses '+cash(-margin)+' before overhead.':
  free(s)<.8?'Founder time covers '+percent(free(s))+' of supervision needs.':gap>0?
  'Demand exceeds capacity by '+percent(gap/Math.max(.01,v.capacity))+'. Extra orders may go unfilled.':percent(-gap/v.capacity)+' of capacity is idle at current demand.'
  let compared=r.alternatives.map(x=>x.name+' · '+cash(x.mid)+' median · '+percent(x.risk)+' crisis').join(' / ')

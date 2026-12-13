@@ -311,6 +311,7 @@ const Story=(()=>{
   let notes=f.why||e?.notes||[]
   let labels=['Observation','Pressure','Alternatives','Move','Reasoning','At the time','What happened','Reflection']
   let info=q?row('Cash before / after',compact(q.oldCash)+' / '+compact(f.cash))+row('Net worth before / after',compact(q.oldWorth)+' / '+compact(f.wealth))+row('Total profit · '+q.span+' days',money(q.profit)):row('Cash',money(f.cash))+row('Net worth',money(f.wealth))
+  if(Number.isFinite(q?.draws))info+=row('Personal living costs',money(q.draws))
   let path=e&&!f.player&&f.type!=='decision'?'<h3>Path considered</h3><p>'+e.path.map(esc).join(' · ')+'</p>':''
   popup(f.type==='decision'?'Why this choice?':'Behind the story','<h3>'+esc(f.title)+'</h3>'+info+notes.map((v,i)=>v?'<h3>'+labels[i]+'</h3><p>'+esc(v)+'</p>':'').join('')+path+'<p>Estimates describe simulated paths. The decision can still turn out differently.</p>')
  }

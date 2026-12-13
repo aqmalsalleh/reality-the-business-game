@@ -185,3 +185,15 @@ console.log('PASS project outcomes,',success,'automation successes and',failed,'
  assert.equal(new Set(t.story.frames.filter(f=>f.badge).map(f=>f.badge)).size,t.story.frames.filter(f=>f.badge).length)
  console.log('PASS 20-year story,',t.story.frames.length,'scenes, save size',JSON.stringify(t).length,'characters')
 }
+{
+ const {t,s}=setup(7,6,false)
+ const opening=worth(s)
+ const f=T.choose(t,s,T.moves(s,t).find(a=>a.id==='ops'))
+ assert(s.earnings>0&&s.draws>s.earnings&&s.firms[0].ops===1)
+ assert.equal(f.results.draws,s.draws)
+ assert(f.body.includes('earned '+T.rm(s.earnings)+' in profit'))
+ assert(f.body.includes('living costs came to '+T.rm(s.draws)))
+ assert(f.body.includes('net worth fell by '+T.rm(opening-worth(s))))
+ check(s,t)
+ console.log('PASS profitable quarter with falling personal net worth and actual owner withdrawals')
+}

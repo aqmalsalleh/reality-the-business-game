@@ -210,7 +210,7 @@ function receipt(s,t,r,old,e,j,player){
  let before=economics(old,f,a.i),after=economics(s,g,a.i),sold=g.sold-f.sold,requests=g.requests-f.requests
  let m=s.earnings-old.earnings,missed=requests-sold
  let price=s.rivals?.[f.k]?.find((v,i)=>v.cash>0&&old.rivals?.[f.k]?.[i]?.cash>0&&v.price<old.rivals[f.k][i].price)
- let q={atFirm:a.i,sold,requests,missed,span,profit:m,cheaper:price?price.price*sectors[f.k][1]:0,oldCash:old.cash,oldWorth:worth(old),oldLoad:burden(old),load:burden(s)}
+ let q={atFirm:a.i,sold,requests,missed,span,profit:m,draws:s.draws-old.draws,cheaper:price?price.price*sectors[f.k][1]:0,oldCash:old.cash,oldWorth:worth(old),oldLoad:burden(old),load:burden(s)}
  let extra={results:q,review:j,player,elapsed:period(span),move:z.title}
  let job=s.receipts.find(x=>x.id===a.id&&x.i===a.i&&a.arg===x.arg)
  let title,body,art=z.art
@@ -242,9 +242,12 @@ function receipt(s,t,r,old,e,j,player){
   title='A smaller team';body=`${f.name} now has ${head(g)} employees, down from ${head(f)}. The business needs about ${n(burden(s))} hours of your supervision a day across all companies.`
  }
  let financial=sample(s,10,['Across the business, you '+prof(m)+' over this period.','You '+prof(m)+' overall during these '+span+' days.','In all, you '+prof(m)+' over these '+span+' days.'])
+ let change=''
+ if(job&&!job.fail&&z.k==='ops'&&n(before.capacity)<n(after.capacity))change=`Daily capacity rose from about ${n(before.capacity)} to ${n(after.capacity)} pieces.`
+ if(job&&!job.fail&&['mgr','auto'].includes(z.k)&&n(q.load)<n(q.oldLoad))change=`Your daily supervision fell from about ${n(q.oldLoad)} hours to ${n(q.load)}.`
  if(crisis(s)){title='Out of cash';art='rain';financial='Trading stopped after '+span+(span===1?' day':' days')+' with a cash shortfall of '+rm(s.cash)+'.'}
- else if(job&&!job.fail&&z.k==='ops'&&n(before.capacity)<n(after.capacity))financial=`Daily capacity rose from about ${n(before.capacity)} to ${n(after.capacity)} pieces.`
- else if(job&&!job.fail&&['mgr','auto'].includes(z.k)&&n(q.load)<n(q.oldLoad))financial=`Your daily supervision fell from about ${n(q.oldLoad)} hours to ${n(q.load)}.`
+ else if(m>=.5&&q.draws-m>=1)financial=(change?change+' ':'')+`You earned ${rm(m)} in profit, but living costs came to ${rm(q.draws)}. Your net worth fell by ${rm(q.oldWorth-worth(s))}.`
+ else if(change)financial=change+(m<-.5?' Even so, you lost '+rm(m)+' overall.':'')
  else if(job?.fail&&m>.5)financial='Even after that loss, you made '+rm(m)+' in total profit over these '+span+' days.'
  else if(m<-.5)financial='You lost '+rm(m)+' overall during these '+span+' days.'
  else if(s.cash<old.cash&&m>0)financial='You made '+rm(m)+' in profit, yet cash fell by '+rm(old.cash-s.cash)+'.'

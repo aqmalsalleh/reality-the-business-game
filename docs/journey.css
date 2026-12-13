@@ -1,0 +1,100 @@
+nav{gap:clamp(14px,2.2vw,45px)}
+#flight{z-index:2}
+.launch{display:flex;justify-content:center;align-items:stretch;max-width:420px;margin:auto;border-radius:15px;background:linear-gradient(110deg,#96ffe0,#43e3d2);color:#071b25;box-shadow:0 0 36px #36ffcc26;border:1px solid #88fff1}
+.launch button{color:#071b25;font-size:1rem;font-weight:650;padding:0 18px;min-height:49px}
+.launchBtn{flex:1}
+.launch .options{border-left:1px solid #00474940}
+.launch button:hover{background:#fff3;border-radius:14px}
+#dock .primary{background:#17373d;color:#9affed;box-shadow:none;border-color:#53cebd61}
+.watch #dock,.watch #feed{display:none}
+.watch #flight{display:flex;flex-direction:column;background:linear-gradient(145deg,#0d2533ed,#0c1529f2 40%,#081221f7);border:1px solid #85ffe238;border-radius:22px;box-shadow:0 18px 54px #0004;min-height:0;overflow:hidden}
+.brainHead,.indicators,.flightKeys,.briefTitle{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brainHead{border-bottom:1px solid var(--line);padding:19px 20px 15px}
+.brainHead h3{margin:6px 0 0;font-size:1.4rem;letter-spacing:-.025em}
+.kicker,.briefTitle{font-size:.76rem;text-transform:uppercase;letter-spacing:.095em;color:var(--mint);font-weight:600}
+.brainInfo{overflow:auto;overscroll-behavior:contain;flex:1;min-height:0;padding:16px 20px;scrollbar-width:thin;scrollbar-color:#25464f transparent;overflow-wrap:anywhere}
+.mission{font-size:.92rem;color:#bbcfde;margin-bottom:16px}
+.briefTitle{justify-content:flex-start;color:var(--gold);gap:7px}
+.brainInfo h3{font-size:1.26rem;letter-spacing:-.02em;margin:5px 0 13px}
+.brainInfo p{font-size:.96rem;margin:13px 0;line-height:1.5;color:#d2deeb}
+p .kicker{display:block;margin-bottom:3px;color:#8eeada}
+.explain{min-height:42px;color:var(--mint)}
+.intelFoot{border-top:1px solid var(--line);padding:14px 18px 18px;background:#101d31}
+.indicators{font-size:.79rem;color:var(--dim);gap:5px;margin-bottom:12px}
+.indicators span{margin-left:auto}
+.flightKeys{gap:7px}
+.flightKeys .primary{min-height:43px;font-size:.93rem;padding:0 10px;flex:1}
+.flightKeys .soft{min-width:72px;padding:0 9px}
+.contest{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.contest label{display:flex;gap:7px;align-items:center;margin:0;min-height:45px}
+.contest input[type=checkbox]{width:19px;height:19px;margin:0;padding:0;flex:none;appearance:auto}
+.signal{outline:2px solid var(--c);outline-offset:10px}
+#flight:has(.launch){position:absolute;bottom:calc(clamp(15px,3.2vh,40px) + 92px);left:50%;transform:translateX(-50%);width:365px}
+#feed .news{max-width:32vw}
+#game:not(.watch) #map{margin-bottom:10px}
+.watch #map{margin-bottom:30px}
+@media(min-width:961px){
+.watch{--aside:clamp(370px,31vw,520px)}
+.watch #status,.watch #map{margin-right:calc(var(--aside) + 38px)}
+.watch #flight{position:absolute;width:var(--aside);right:var(--pad);bottom:4vh;top:calc(clamp(68px,9vh,92px) + 3vh)}
+.watch .stat{padding-right:15px;padding-left:15px}.watch .stat:first-child{padding-left:0}
+.watch .chip{max-width:16vw}
+}
+@media(min-width:811px) and (max-width:1100px){
+nav button{gap:4px;font-size:.79rem}nav{gap:11px}#tools{gap:4px}#save span{display:none}#logo span{font-size:1rem}#logo small{font-size:.47rem}
+}
+@media(max-width:960px){
+.watch #flight{margin:0 12px 8px;height:clamp(270px,38dvh,405px);border-radius:18px}
+.watch #map{margin:2px 0 9px}
+.brainHead{padding:11px 14px;gap:6px}
+.brainHead h3{margin:1px 0;font-size:1.1rem}
+.brainHead .tool{min-height:38px;width:38px}
+.brainInfo{padding:10px 14px 16px;background:linear-gradient(#142a381c,#142a3800)}
+.brainInfo h3{margin:3px 0 7px;font-size:1.12rem}
+.brainInfo p{margin:10px 0;font-size:.93rem}
+.mission{margin-bottom:9px;font-size:.84rem}
+.intelFoot{padding:8px 11px 10px}
+.indicators{margin-bottom:8px}
+.watch .node span{font-size:.76rem;top:calc(100% + 8px)}
+.watch .node.center span{font-size:1rem}
+.watch .node small{font-size:.7rem}
+}
+@media(max-width:810px){
+nav button{width:20%;font-size:.75rem}
+#flight:has(.launch){position:static;transform:none;width:auto;margin:0 11px 9px;order:1}
+#dock{order:2}
+.launch{max-width:550px;border-radius:12px}
+.launch button{min-height:44px;padding:0 10px;font-size:.93rem}
+#feed .news{max-width:calc(100% - 88px)}
+#game:not(.watch) #map{margin:0}
+.watch #map{touch-action:none}
+}
+@media(max-height:800px) and (max-width:960px){
+.watch .node:not(.center) small,.watch .center small{display:none}
+.watch .node.center span{font-size:.9rem}
+.watch #flight{height:clamp(245px,37dvh,305px)}
+.watch .node{width:36px;height:36px}
+.watch .center{width:65px;height:65px}
+.watch #status{padding-top:6px}
+.watch #map{margin-bottom:5px}
+}
+@media(max-height:735px) and (min-width:811px){#flight:has(.launch){bottom:92px}.launch button{min-height:43px}}
+@media(max-width:375px){.indicators{font-size:.73rem}.flightKeys .primary{padding:0 7px;font-size:.85rem}.flightKeys{gap:5px}nav button{font-size:.7rem}}
+@media(max-width:960px) and (max-height:645px){#game,#sky{height:675px}}
+
+.mobileRead{display:none}
+@media(max-width:960px){
+.watch .mission{font-size:.8rem;margin-bottom:5px}
+.briefTitle{font-size:.71rem}
+.watch .brainInfo h3{margin:3px 0 5px}
+.mobileRead{display:block;color:#c8d8ef;text-align:left;font-size:.88rem;line-height:1.35;font-weight:450}
+.mobileRead:after{content:'  View details';color:var(--mint);font-size:.8rem;font-weight:550}
+.watch #flight{height:clamp(258px,40dvh,412px)}
+}
+@media(max-height:750px) and (max-width:810px){
+.watch .mission{display:none}.brainHead{padding:8px 14px}
+.brainHead h3{font-size:1rem}.briefTitle{display:none}
+.brainInfo{padding-top:5px}.watch .brainInfo h3{font-size:1rem}
+.watch #flight{height:clamp(258px,39dvh,310px)}
+}
+@media(max-width:430px){nav{gap:0}nav button{font-size:.71rem}.stat b{white-space:nowrap}}

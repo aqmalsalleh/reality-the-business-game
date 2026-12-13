@@ -1,7 +1,7 @@
-if(typeof importScripts==='function')importScripts('engine.js')
+if(typeof importScripts==='function')importScripts('engine.js?v=2')
 else Object.assign(globalThis,require('./engine.js'))
 function roll(state,plan,horizon,seed,change){
- let s={...state,seed,fast:true,history:[],events:[],firms:state.firms.map(f=>({...f,countries:[...f.countries]})),jobs:[...state.jobs],p:{...state.p,...change}}
+ let s={...state,rivals:cloneMarkets(state),seed,fast:true,history:[],events:[],firms:state.firms.map(f=>({...f,countries:[...f.countries]})),jobs:[...state.jobs],p:{...state.p,...change}}
  if(plan[0])execute(s,plan[0])
  let wait=Math.min(horizon,90)
  run(s,wait)
@@ -11,6 +11,7 @@ function roll(state,plan,horizon,seed,change){
   else {let a=choices(s,step.i).find(a=>a.id===step.id&&a.arg===step.arg);if(a&&!a.locked)enact(s,a)}
  }
  run(s,horizon-wait)
+ if(state.meter)state.meter.days+=s.day-state.day
  return {w:worth(s),stuck:s.cash<0,rev:s.revenue-state.revenue,fix:s.fixed-state.fixed,cost:s.unitCosts-state.unitCosts,fee:s.fees-state.fees}
 }
 function execute(s,a){return a.type?action(s,a):enact(s,a)}

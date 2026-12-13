@@ -81,7 +81,7 @@ function log(s,msg){if(!s.fast){s.events.unshift([s.day,msg]);s.events.length=Ma
 function expense(s,n){s.earnings-=n;s.expenses+=n;s.spend+=n}
 function enact(s,a){
  let f=s.firms[a.i],c=a.cost
- if(a.locked||!f)return false
+ if(a.locked||!f||a.cost>0&&s.cash<a.cost||a.load+focus(s)>s.effort)return false
  s.cash-=c
  switch(a.id){
  case 'reduce':f.n--;f.rep=Math.max(5,f.rep-4);expense(s,c);break
@@ -135,6 +135,7 @@ function economics(s,f,i,att=free(s)){
  let demand=orders*s.p.demand*s.market*reach*Math.pow(f.price,-s.p.elasticity)*(1+.38*Math.log(f.products)+.52*f.countries.length+.2*Math.log1p(f.ip))*(1-f.rival)*(.94+s.skill*.0025)
  if(s.weather)demand*=s.weather>0?1.22:.74
  if(s.boost===i&&s.promo>s.day)demand*=s.lift
+ if(s.rivals)demand=Math.min(demand,orders*s.p.demand*s.market*(1.85+.8*f.countries.length))
  return {capacity,cost,channel,fixed,demand,price:price*f.price,execution}
 }
 function tick(s){
@@ -151,6 +152,14 @@ function tick(s){
   s.offer={i,k,end:d+35};log(s,offerNames[k]+' available · '+f.name)
  }
  for(let z=s.jobs.length-1;z>=0;z--)if(s.jobs[z].end===d)finish(s,s.jobs.splice(z,1)[0])
+ if(s.rivals){
+  competition(s)
+  for(let k in s.rivals)for(let v of s.rivals[k])if(v.cash>0){
+   v.cash+=v.daily
+   if(v.cash<=0)log(s,sectors[k][0]+' · rival in distress')
+  }
+ }
+ let pool=s.rivals&&s.firms.length>1?[]:null
  let att=free(s),idle=Math.max(0,s.effort-focus(s)-burden(s))
  s.health=clamp(s.health+.007*(clamp(110-5*(s.effort-idle)-3*focus(s),10,100)-s.health),0,100)
  let interest=s.debt*s.p.apr/36000,rent=passive(s)/30,wear=Math.max(0,s.plant-s.jobs.reduce((a,j)=>a+j.cap,0))*.10/360
@@ -159,6 +168,13 @@ function tick(s){
  for(let i=0;i<s.firms.length;i++){
   let f=s.firms[i],e=economics(s,f,i,att)
   let need=Math.floor(e.demand*clamp(1+(r(12+f.k)-.5)*.81*shock,.1,3)+r(32+f.k))
+  if(s.rivals){
+   let base=sectors[f.k][4]*s.market*s.p.demand
+   let domestic=Math.floor(1.85*base)
+   let local=Math.min(need,pool?(pool[f.k]??domestic):domestic)
+   if(pool)pool[f.k]=(pool[f.k]??domestic)-local
+   need=local+Math.min(need-local,Math.floor(.8*base*f.countries.length))
+  }
   f.bank+=e.capacity
   let made=Math.max(0,Math.min(Math.floor(f.bank),Math.ceil(e.demand*(1+f.goal)-f.stock),Math.floor(s.cash/e.cost)))
   f.bank%=1;f.stock+=made;f.value+=made*e.cost
@@ -169,7 +185,11 @@ function tick(s){
   f.made+=made;f.sold+=sold;f.requests+=need;f.profit+=profit;f.sales+=rev
   f.ads*=.981;f.fans=f.fans*.997+sold*(.4+.45*f.web)
   f.rep=clamp(f.rep+.004*(60+s.skill*.14+f.ops*1.8-f.rep)-.21*(need-sold)/Math.max(1,need),5,100)
-  f.rival=clamp(f.rival+.009*((.055+.11*Math.log1p(f.ads)+.11*f.fans/(f.fans+2000)+.022*f.countries.length)/(1+.25*f.ip)-f.rival),0,.68)
+  if(!s.rivals)f.rival=clamp(f.rival+.009*((.055+.11*Math.log1p(f.ads)+.11*f.fans/(f.fans+2000)+.022*f.countries.length)/(1+.25*f.ip)-f.rival),0,.68)
+ }
+ if(s.track){
+  let w=worth(s)
+  s.peak=Math.max(s.peak,w);s.drawdown=Math.max(s.drawdown,(s.peak-w)/Math.max(1,s.peak))
  }
  if(s.cash<0){s.crises++;log(s,'Cash exhausted · trading suspended')}
  if(!s.fast&&d%30===0){
@@ -183,6 +203,8 @@ function tick(s){
 }
 function run(s,n){while(n-->0&&tick(s)){}return s}
 function action(s,o){
+ if(o.type==='scenario'){s.seed=o.seed;return true}
+ if(o.type==='economy'){if(!s.rivals)evolve(s);return true}
  if(o.type==='time'){run(s,o.n);return true}
  if(o.type==='params'){Object.assign(s.p,o.p);log(s,'World assumptions updated');return true}
  if(o.type==='policy'){
@@ -192,4 +214,113 @@ function action(s,o){
  let a=choices(s,o.i).find(x=>x.id===o.id&&x.arg===o.arg)
  return !!a&&enact(s,{...a,name:o.name})
 }
-if(typeof module!=='undefined')module.exports={log,start,passive,run,tick,choices,action,enact,worth,inventory,credit,economics,autonomy,defaults,copy,random,params,limits,sectors,free,burden,focus}
+if(typeof module!=='undefined')module.exports={clamp,kite,regret,cloneMarkets,evolve,independent,markets,log,start,passive,run,tick,choices,action,enact,worth,inventory,credit,economics,autonomy,defaults,copy,random,params,limits,sectors,free,burden,focus}
+
+// Two vendors choose low/high quotes. Probabilities x and y refer to the low quote.
+// Cogentic (2026), Lemma 2.3. Intersect the eight linear constraints at fixed x.
+function regret(R,C,x,y){
+ const r0=y*R[0]+(1-y)*R[1],r1=y*R[2]+(1-y)*R[3]
+ const c0=x*C[0]+(1-x)*C[2],c1=x*C[1]+(1-x)*C[3]
+ return {a:Math.max(r0,r1)-x*r0-(1-x)*r1,b:Math.max(c0,c1)-y*c0-(1-y)*c1,row:+(r0>=r1),col:+(c0>=c1)}
+}
+function kite(R,C,prior=.5,target=.5){
+ const e=.2
+ for(let x of [prior,.5,1,0,.25,.75]){
+  let lo=0,hi=1,c0=x*C[0]+(1-x)*C[2],c1=x*C[1]+(1-x)*C[3]
+  for(let i=0;i<2;i++)for(let j=0;j<2;j++)for(let w of [.2,.8]){
+   let left=w*(i-x)*(R[1]-R[3])+(1-w)*j*(c0-c1)
+   let slope=w*(i-x)*(R[0]-R[2]-R[1]+R[3])-(1-w)*(c0-c1)
+   if(slope>0)hi=Math.min(hi,(e-left)/slope)
+   else if(slope<0)lo=Math.max(lo,(e-left)/slope)
+   else if(left>e)lo=2
+  }
+  if(lo>hi)continue
+  let y=clamp(target,lo,hi),d=regret(R,C,x,y),before=Math.max(d.a,d.b)
+  if(d.a>e)x+=(1-e/d.a)*(d.row-x)
+  else if(d.b>e)y+=(1-e/d.b)*(d.col-y)
+  d=regret(R,C,x,y)
+  if(Math.max(d.a,d.b)<=e+1e-9)return {x,y,before,gap:Math.max(d.a,d.b),method:'kite'}
+ }
+ // No grid certificate. Enumerate pure equilibria, otherwise solve both indifference equations.
+ for(let x=0;x<=1;x++)for(let y=0;y<=1;y++){
+  let d=regret(R,C,x,y)
+  if(Math.max(d.a,d.b)<1e-10)return {x,y,gap:0,method:'pure'}
+ }
+ let x=(C[3]-C[2])/(C[0]-C[1]-C[2]+C[3]),y=(R[3]-R[1])/(R[0]-R[1]-R[2]+R[3]),d=regret(R,C,x,y)
+ return {x,y,gap:Math.max(d.a,d.b),method:'mixed'}
+}
+function normalize(a){
+ let l=Math.min(...a),span=Math.max(...a)-l
+ return a.map(v=>span?(v-l)/span:0)
+}
+function rivalRound(s,k,pair,ours){
+ let [,base,unit,,orders]=sectors[k],t=s.day
+ const draw=(i,j)=>random(s.seed,t,7000+k*40+i*10+j)
+ const quotes=[.9,1.16],volume=orders*s.p.demand*s.market*(s.weather<0?.74:s.weather?1.22:1)
+ let attractiveness=ours.reduce((v,f)=>v+(.5+f.rep/105+.15*f.web+.13*Math.log1p(f.ip))/f.price**1.6,0)
+ for(let i=0;i<2;i++){
+  let b=pair[i]
+  if(b.cash<=0){
+   b.cap=0;b.move='Distressed'
+   if(draw(i,0)<.09){
+    Object.assign(b,vendor(k,i));b.move='New entrant';b.generation=t
+    log(s,sectors[k][0]+' · new competitor entered')
+   }
+   continue
+  }
+  let options=[['Hold',0,.24],['Advertise',1800,attractiveness*.28],['Expand',6200,b.fill>.85?.9:.08],['Automate',8400,.42/(1+b.tech)],['Optimise',3900,.48/(1+b.ops)]]
+  let choice=options.filter(a=>a[1]<b.cash*.42).map(([m,c,w],j)=>({m,c,z:w*(.15+draw(i,j+1))})).sort((a,b)=>b.z-a.z)[0]
+  b.ads*=.55;b.move=choice.m
+  b.cash-=choice.c
+  if(choice.m==='Advertise')b.ads+=.65
+  if(choice.m==='Expand')b.cap+=orders*.14
+  if(choice.m==='Automate')b.tech++
+  if(choice.m==='Optimise')b.ops++
+ }
+ function appeal(b,p){return b.cap>0?(1+.24*b.ads+.12*Math.log1p(b.tech))/p**2.7:0}
+ function payoff(b,p,other,q){
+  let pull=appeal(b,p),qty=Math.min(b.cap*(1+.19*Math.log1p(b.tech)),volume*2*pull/(.75+pull+appeal(other,q)+attractiveness))
+  let profit=qty*(base*p*.88-unit*s.p.cost*(.83+.17/(1+b.ops)))-(b.cap?base*(b.cap*.22+orders*.028)+26*b.tech:0)
+  return {profit,qty}
+ }
+ let [a,b]=pair,R=[],C=[]
+ for(let p of quotes)for(let q of quotes){
+  R.push(payoff(a,p,b,q).profit);C.push(payoff(b,q,a,p).profit)
+ }
+ let mix=s.fixedQuote?{x:.5,y:.5,gap:null,method:'coin'}:kite(normalize(R),normalize(C),a.prob,b.prob)
+ a.prob=mix.x;b.prob=mix.y
+ a.price=quotes[+(draw(0,7)>mix.x)];b.price=quotes[+(draw(1,7)>mix.y)]
+ let pressure=0
+ for(let i=0;i<2;i++){
+  let v=pair[i],z=pair[1-i],out=payoff(v,v.price,z,z.price)
+  v.fill=out.qty/Math.max(.01,v.cap*(1+.19*Math.log1p(v.tech)))
+  v.gap=mix.gap;v.method=mix.method
+  v.daily=out.profit
+  pressure+=appeal(v,v.price)*Math.min(1.5,v.cap/orders*2)
+ }
+ for(let f of ours)f.rival=clamp(.115*(pressure-1.35)+.09*(ours.length-1)+.025*f.countries.length,0,.65)/(1+.22*f.ip)
+}
+function vendor(k,i){
+ return {cash:28000,price:1,cap:sectors[k][4]*(.43+i*.1),tech:0,ops:0,ads:0,fill:.6,prob:i?.35:.65,daily:0,move:'Opening'}
+}
+function evolve(s){
+ s.rivals={}
+ competition(s,true)
+ return s
+}
+function competition(s,force=false){
+ for(let f of s.firms){
+  let k=f.k
+  if(!s.rivals[k])s.rivals[k]=[vendor(k,0),vendor(k,1)]
+  else if(!force&&s.day%30!==1)continue
+  if(s.rivals[k][0].quoted===s.day&&!force)continue
+  rivalRound(s,k,s.rivals[k],s.firms.filter(b=>b.k===k))
+  s.rivals[k][0].quoted=s.day
+ }
+}
+function cloneMarkets(s){
+ if(!s.rivals)return
+ let r={}
+ for(let k in s.rivals)r[k]=s.rivals[k].map(b=>({...b}))
+ return r
+}

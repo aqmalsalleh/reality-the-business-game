@@ -46,14 +46,14 @@ function background(){
 function layout(){
  let m=small(),w=el('map').clientWidth,h=el('map').clientHeight
  W=w;H=h;ctx=prep(el('space'))
- let narrow=w/h<1.16
+ let narrow=w/h<1.16||w<580
  let unit=narrow?Math.min(w/390,h/463):Math.min(w/1190,h/550)
  let rad=narrow?clamp(23*unit,17,30):clamp(31*unit,20,39)
- let dx=narrow?Math.min(w*.365,h*.4):Math.min(w*.35,h*.78)
- let dy=narrow?h*.385:h*.363
+ let dx=narrow?Math.min(w*.365,h*.58):Math.min(w*.35,h*.78)
+ let dy=narrow?h*(h<342?.35:.376):h*.35
  let cx=w*.5+ox,cy=h*(narrow?.45:.44)+oy
  let loc=narrow?[[-.95,-.45],[-.44,-.91],[.44,-.91],[.92,-.44],[.96,.36],[.49,1],[-.49,1],[-.96,.36],[0,0]]:[[-.94,-.39],[-.42,-.92],[.39,-.91],[.95,-.45],[.94,.43],[.43,.98],[-.4,.96],[-.99,.42],[0,0]]
- let core=narrow?clamp(49*unit,32,62):clamp(71*unit,41,94)
+ let core=narrow?clamp(49*unit,29,62):clamp(71*unit,41,94)
  pts=loc.map(([x,y],j)=>({x:cx+dx*x*scale,y:cy+dy*y*scale,r:(j===8?core:rad)*Math.sqrt(scale),c:colors[j]}))
  ;[...el('nodes').children].forEach((e,i)=>{
   let p=pts[i];e.style.cssText='left:'+p.x+'px;top:'+p.y+'px;--size:'+2*p.r+'px;--c:'+p.c
@@ -139,6 +139,17 @@ function draw(t){
  }
  let q=pts[3]
  if(current.offer){g.setLineDash([3,6]);orbit(g,q.x,q.y,q.r+12,q.r+12,t*.00024,q.c,.86);g.setLineDash([])}
+ // Attention, rivalry and foreign reach are distinct rings.
+ let u=autonomy(current),drain=f.rival
+ orbit(g,p.x,p.y,p.r*1.44,p.r*1.44,0,'#71ffe5',.72,-1.57,-1.57+u*6.28,2)
+ if(current.rivals){
+  let q=pts[4];orbit(g,q.x,q.y,q.r+10,q.r+10,0,'#ff8e91',.9,-1.57,-1.57+drain*6.28,2.5)
+ }
+ for(let j=0;j<Math.min(f.countries.length,24);j++){
+  let a=t*.00012+j*2.4
+  dot(g,p.x+Math.cos(a)*p.r*1.52,p.y+Math.sin(a)*p.r*1.52,2.6,'#ffce78')
+ }
+ if(current.cash<0)halo(g,p.x,p.y,p.r*3,'#ff4378',.65)
  nucleus(g,p,t)
 }
 function zoom(k){scale=clamp(scale+k,1,1.65);if(scale===1)ox=oy=0;layout()}

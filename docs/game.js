@@ -31,10 +31,11 @@ let sequence=0
 async function save(){
  let check=++sequence;game.updated=Date.now()
  try{await adapter.write(game);if(check===sequence)storage='Saved'}
- catch{try{localStorage.setItem('reality-v1',JSON.stringify(game));storage='Saved'}catch{storage='Unsaved';stop();toast('Storage unavailable. Export your game.')}}
+ catch{try{localStorage.setItem('reality-v1',JSON.stringify(game));storage='Saved'}catch{storage='Unsaved';stop();Flight.pause();toast('Storage unavailable. Export your game.')}}
  displaySave()
 }
 function commit(o){
+ Flight.off()
  if(o.type==='time'&&current.cash<0)return false
  let before=current.day
  if(!perform(current,o,lineNow().goals))return false
@@ -55,10 +56,10 @@ function play(){
  if(current.cash<0)return decisions('Capital')
  playing=setInterval(()=>step([1,7,30][speed],true),[550,460,380][speed]);render()
 }
-const navs=[['map','network','Ecosystem'],['lab','lab','Strategy lab'],['timelines','branch','Timelines'],['goals','cup','Milestones']]
+const navs=[['flight','Opportunities','Autoplay'],['battle','cup','Battle'],['lab','lab','Strategy lab'],['timelines','branch','Timelines'],['goals','cup','Milestones']]
 function render(){
  let s=current,f=firmNow(),ec=economics(s,f,company),a=autonomy(s)
- el('nav').innerHTML=navs.map(([k,i,l])=>btn(k,icon(i)+(small()&&k==='lab'?'Strategy':l),k==='map'?'on':'')).join('')
+ el('nav').innerHTML=navs.map(([k,i,l])=>btn(k,icon(i)+(small()&&k==='lab'?'Strategy':l),k==='flight'?'on':'')).join('')
  let chip=btn('timelines',icon('branch',17)+'<span>'+esc(lineNow().name)+'</span>'+icon('down',15),'chip')
  el('tools').innerHTML=(small()?chip:'')+btn('settings','','','id="save" aria-label="Save and export"')+btn('settings',icon('settings',21),'','aria-label="Settings"')
  displaySave()
@@ -72,9 +73,10 @@ function render(){
  let line=s.cash<0?'Trading paused · Resolve your cash crisis':s.events[0]?.[1]||'Select a node to explore your business'
  el('feed').innerHTML=btn(s.cash<0?'cat:Capital':s.events.length?'journal':'help',icon('pulse')+'<span>'+esc(line)+'</span>','news')+'<div class="group">'+(!small()?tool('less','minus','Zoom out')+tool('more','plus','Zoom in'):'')+tool('map','target','Recenter network')+tool('journal','list','Activity log')+'</div>'
  el('dock').innerHTML=`<div class="date">${icon('calendar',23)}<div>${date(s.day)}<small>${s.cash<0?'Suspended':playing?'Running':'Paused'} · Day ${fmt(s.day+1)}</small></div></div><div class="controls"><div class="steps">${btn('step:1','+1 day','')+btn('step:30','+1 month','')+btn('step:360','+1 year','')}</div>${btn('play',icon(playing?'pause':'play'),'run','id="run" aria-label="'+(playing?'Pause':'Play')+'"')+btn('speed',[1,7,30][speed]+'×','','id="speed" aria-label="Change speed"')}</div>${btn('decisions',icon('plus')+'Make decision','primary')}`
- layout()
+ Flight.paint();layout()
 }
 function sheet(title,html){
+ Flight.pause()
  if(playing){stop();render()}
  if(worker){worker.terminate();worker=null}
  let p=el('panel')
@@ -87,7 +89,7 @@ function closePanel(){el('panel').close();if(worker){worker.terminate();worker=n
 const companySelect=()=>`<label>Active enterprise<select id="enterprise">${current.firms.map((f,j)=>`<option value="${j}" ${j===company?'selected':''}>${esc(f.name)} · ${sectors[f.k][0]}</option>`).join('')}</select></label>`
 function companyView(){
  let s=current,f=firmNow(),v=economics(s,f,company)
- sheet('Enterprises',companySelect()+`<div class="card"><h4>${esc(f.name)}</h4>
+ sheet('Enterprises',companySelect()+Flight.rivals()+`<div class="card"><h4>${esc(f.name)}</h4>
  <p>Malaysia${f.countries.length?' · '+f.countries.join(' · '):''}</p>
  ${row('Daily demand / capacity',dec(v.demand)+' / '+dec(v.capacity))+
  row('Sales price / input cost',money(v.price)+' / '+money(v.cost))+
@@ -178,13 +180,19 @@ function journal(){
  ${btn('decisions','Make a decision','primary wide')}
  <h3>Latest events</h3>${s.events.map(([d,msg])=>row(date(d),esc(msg))).join('')||'<p>Your story begins in Malaysia.</p>'}${btn('timelines','View decisions and rewind','soft wide')}`)
 }
+const cacheViews=new WeakMap()
+function timelineView(v){
+ let r=cacheViews.get(v)
+ if(!r||r.n!==v.ops.length){let s=simulate(v);r={n:v.ops.length,s};cacheViews.set(v,r)}
+ return r.s
+}
 function timelines(){
  let t=lineNow(),s=current,d=0,marks=[{j:0,d:0,name:'Starting point'}]
  t.ops.forEach((o,j)=>{if(o.type==='time')d+=o.n;else marks.push({j,d,name:'Before '+(o.label||'decision')})})
  let list=game.lines.map((v,j)=>{
-  let r=j===game.active?s:simulate(v)
+  let r=j===game.active?s:timelineView(v)
   return `<div class="card ${v===t?'selected':''}"><h4>${esc(v.name)}${v===t?' · Active':''}</h4>${row(date(r.day),compact(worth(r)))+row('Cash / autonomy',compact(r.cash)+' / '+pct(autonomy(r)))}
-  ${v===t?'':`<div class="actions">${btn('switch:'+j,'Switch')+btn('compare:'+j,'Compare')}</div>`}</div>`
+  ${v===t?'':`<div class="actions">${btn('switch:'+j,v.star||v.trial?'Play copy':'Switch')+btn('compare:'+j,'Compare')}</div>`}</div>`
  }).join('')
  sheet('Parallel realities',`<p>Branch from today or rewind to just before a decision. The original timeline stays intact. Identical seeds share daily market shocks.</p>
  <form id="branchForm">${named('branchName','New timeline name','Reality '+(game.lines.length+1))}
@@ -193,10 +201,16 @@ function timelines(){
  ${btn('impact','Measure decision impact','soft wide')+btn('new','Start a different world','soft wide')}`)
 }
 function switchTo(j){
+ Flight.off()
+ let ref=game.lines[j]
+ if(ref.star||ref.trial){
+  let tmp=parallel(ref,ref.ops.length,'Branch '+(game.lines.length+1))
+  delete tmp.trial;game.lines.push(tmp);j=game.lines.length-1
+ }
  game.active=j;current=simulate(lineNow());company=0;results=null;save();closePanel();render();resetMap();toast('Active timeline · '+lineNow().name)
 }
 function compare(j){
- let b=game.lines[j],s=current,r=simulate(b),t=lineNow(),same=t.init.seed===b.init.seed
+ let b=game.lines[j],s=current,r=simulate(b),t=lineNow(),same=s.seed===r.seed
  let diff=worth(s)-worth(r)
  let v=(text,fn)=>row(text,fn(s)+' / '+fn(r))
  let day=Math.max(s.day,r.day)
@@ -204,7 +218,7 @@ function compare(j){
  let common=0
  while(common<Math.min(t.ops.length,b.ops.length)&&JSON.stringify(t.ops[common])===JSON.stringify(b.ops[common]))common++
  function path(v){return v.ops.slice(common).filter(o=>o.type!=='time').map(o=>esc(o.label)).join(' · ')||'No further decisions'}
- sheet('Compare realities',graph(s,r)+`<h3>${esc(t.name)} / ${esc(b.name)}</h3><p>${same?'Matching external shock seed':'Different market seeds'} · ${date(s.day)} / ${date(r.day)}</p>
+ sheet('Compare realities',graph(s,r)+`<h3>${esc(t.name)} / ${esc(b.name)}</h3><p>${same?'Matching current shock seed':'Different market seeds'} · ${date(s.day)} / ${date(r.day)}</p>
  ${v('Net worth',q=>compact(worth(q)))+v('Cash',q=>compact(q.cash))+v('Earnings',q=>compact(q.earnings))+v('Companies',q=>q.firms.length)+v('Autonomy',q=>pct(autonomy(q)))+v('Wellbeing',q=>dec(q.health))+v('Knowledge',q=>dec(q.skill))}
  <div class="card"><h4>Same-day gap</h4><p>${aa.day===bb.day?esc(t.name)+' at '+date(day)+' is '+money(Math.abs(worth(aa)-worth(bb)))+(worth(aa)>=worth(bb)?' ahead':' behind')+'. The shorter path runs forward without new decisions.':'A cash crisis prevented an equal-date comparison.'}</p></div>
  <h3>After the paths split</h3><p><strong>${esc(t.name)}</strong> · ${path(t)}</p><p><strong>${esc(b.name)}</strong> · ${path(b)}</p>
@@ -236,7 +250,7 @@ function search(){
  let h=num('horizon'),n=num('samples'),r=el('result')
  el('sheet').querySelector('[data-a="search"]').disabled=true
  r.innerHTML='<p>Testing feasible strategies…</p>'
- worker=new Worker('lab.js')
+ worker=new Worker('lab.js?v=2')
  worker.onerror=()=>{r.innerHTML='<p>Analysis interrupted. Reopen the lab to retry.</p>'}
  worker.onmessage=e=>{
   if(e.data.remaining){r.innerHTML='<p>Comparing '+e.data.remaining+' remaining plans…</p>';return}
@@ -269,11 +283,11 @@ function settings(){
  <p>Progress stays in this browser. Export all realities to Files before changing browser, device or clearing website data.</p>
  ${btn('export','Export complete save','primary wide')+btn('import','Import save','soft wide')}
  <div id="importStatus" role="status"></div><h3>World settings</h3>
- ${btn('new','New world · edit starting values','soft wide')+btn('parameters','Adjust simulation parameters','soft wide')+btn('editGoals','Customise milestones','soft wide')+btn('help','How to play','soft wide')+btn('math','Mathematics and sources','soft wide')}`)
+ ${btn('new','New world · edit starting values','soft wide')+btn('parameters','Adjust simulation parameters','soft wide')+btn('editGoals','Customise milestones','soft wide')+btn('help','How to play','soft wide')+btn('math','Intelligence & Mathematics','soft wide')}`)
 }
 function help(){
  sheet('REALITY',`<h4 class="mint">The Business Game</h4><p>Explore the possibilities. Understand the consequences. Build your own future.</p>
- <h3>Start with Arabista</h3><p>Run a Malaysian abaya business. Tap the centre to view companies. The surrounding nodes control your resources. Drag the map to move it and use the target to recenter.</p>
+ <h3>Observe an entrepreneur</h3><p>Start autonomous journey creates a separate world. Autoplay lets you use an existing business or ask a copilot. In Battle you can compare strategies under shared conditions. Pause to inspect the journal or take control.</p><h3>Start with Arabista</h3><p>Run a Malaysian abaya business. Tap the centre to view companies. The surrounding nodes control your resources. Drag the map to move it and use the target to recenter.</p>
  <h3>Your first month</h3><p>Compare customer demand with production. Adjust prices, choose a project or keep cash in reserve. Advance a day, 30 days or 360 days. Play runs continuously at 1, 7 or 30 days per tick. It pauses for project outcomes and new leads. A manual jump can pass over short offers.</p>
  <h3>Try a different path</h3><p>Use Timelines to branch before a decision. Advance both branches by the same number of days to compare. The lab tests many possible market conditions without touching your timeline.</p>
  <p>All figures are fictional. Your progress saves locally. Tap the gear to export or start with your own values.</p>
@@ -307,7 +321,7 @@ document.addEventListener('submit',e=>{
  switch(e.target.id){
  case 'policyForm':commit({type:'policy',price:num('price')/100,goal:num('stock'),effort:num('hours'),i:company,label:'Set price '+num('price')+'% · '+num('hours')+' h/day'});break
  case 'branchForm':game.lines.push(parallel(t,num('point'),el('branchName').value.trim()||'Branch'));switchTo(game.lines.length-1);return
- case 'newForm':game.lines.push(newLine(el('worldName').value.trim()||'World',Object.fromEntries(Object.keys(defaults).map(k=>[k,num(k)]))));switchTo(game.lines.length-1);return
+ case 'newForm':game.lines.push({...newLine(el('worldName').value.trim()||'World',Object.fromEntries(Object.keys(defaults).map(k=>[k,num(k)]))),world:2});switchTo(game.lines.length-1);return
  case 'goalForm':t.goals=objectives.map((_,j)=>num('g'+j));current=simulate(t);save();render();goals();return
  case 'paramForm':commit({type:'params',p:Object.fromEntries(Object.keys(fields).map(k=>[k,num(k)])),label:'Change assumptions'});break
  }
@@ -319,8 +333,8 @@ document.addEventListener('click',e=>{
  if(e.target===el('panel')&&e.clientX<el('panel').getBoundingClientRect().left){closePanel();return}
  let a=e.target.closest('[data-a]')?.dataset.a;if(!a)return
  let [id,v]=a.split(':'),j=Number(v)
- let actions={close:closePanel,map:resetMap,lab,timelines,goals,settings,help,ledger,policy,company:companyView,decisions,journal,play,step:()=>step(j),speed:()=>{let was=playing;stop();speed=(speed+1)%3;was?play():render()},more:()=>zoom(.2),less:()=>zoom(-.2),
- cat:()=>decisions(v),review:()=>review(choices(current,company)[j]),confirm:confirmChoice,editGoals:()=>goals(true),impact,compare:()=>compare(j),switch:()=>switchTo(j),search,rank:()=>{which=j;showResult()},applyPlan:()=>review(results.order[which].plan[0]),new:newWorld,parameters,export:exportAll,import:()=>el('upload').click(),merge:()=>{let pos=game.lines.length+imported.active;game.lines=game.lines.concat(imported.lines);imported=null;switchTo(pos)},math:()=>sheet('Inside the model',guide)}
+ let actions={flight:Flight.menu,battle:Flight.battle,close:closePanel,map:resetMap,lab,timelines,goals,settings,help,ledger,policy,company:companyView,decisions,journal,play,step:()=>step(j),speed:()=>{let was=playing;stop();speed=(speed+1)%3;was?play():render()},more:()=>zoom(.2),less:()=>zoom(-.2),
+ cat:()=>decisions(v),review:()=>review(choices(current,company)[j]),confirm:confirmChoice,editGoals:()=>goals(true),impact,compare:()=>compare(j),switch:()=>switchTo(j),search,rank:()=>{which=j;showResult()},applyPlan:()=>review(results.order[which].plan[0]),new:newWorld,parameters,export:exportAll,import:()=>el('upload').click(),merge:()=>{let pos=game.lines.length+imported.active;game.lines=game.lines.concat(imported.lines);imported=null;switchTo(pos)},math:()=>sheet('Intelligence & Mathematics',Flight.guide()+guide)}
  actions[id]?.()
 })
 el('panel').addEventListener('cancel',closePanel)
@@ -330,7 +344,7 @@ async function boot(){
  try{saved=await adapter.read()}catch{}
  try{backup=JSON.parse(localStorage.getItem('reality-v1'))}catch{}
  game=(backup?.updated||0)>(saved?.updated||0)?backup:saved
- if(!game)game={version:1,active:0,lines:[newLine()]}
+ if(!game)game={version:1,active:0,lines:[{...newLine(),world:2}]}
  current=simulate(lineNow());background();render();requestAnimationFrame(draw)
  if(!game.updated)save();else{storage='Saved';displaySave()}
  window.addEventListener('resize',()=>{background();render()})

@@ -29,7 +29,7 @@ function perform(s,o,goals){
  return true
 }
 function simulate(t,skip=-1){
- let s=start(t.init);milestone(s,t.goals)
+ let s=start(t.init);if(t.world===2)evolve(s);milestone(s,t.goals)
  for(let j=0;j<t.ops.length;j++){
   let o=t.ops[j]
   if(j===skip)continue
@@ -41,7 +41,10 @@ function simulate(t,skip=-1){
  return s
 }
 function parallel(t,j,name){
- return {...copy(t),name,ops:copy(t.ops.slice(0,j))}
+ let r={...copy(t),name,ops:copy(t.ops.slice(0,j))}
+ if(r.pilot){r.pilot.entries=r.pilot.entries.filter(e=>e.end<=j);if(r.pilot.from>j)delete r.pilot}
+ delete r.star;delete r.trial
+ return r
 }
 function newLine(name='Prime',init=defaults){return {name,init:{...init},ops:[],goals:objectives.map(x=>x[1])}}
 function validate(o){
@@ -52,6 +55,9 @@ function validate(o){
   if(!title(t.name)||!Array.isArray(t.ops)||!Array.isArray(t.goals)||t.goals.length!==objectives.length||t.goals.some(x=>!num(x,1,1e15)))throw Error('Invalid timeline')
   if(Object.keys(t.init).length!==5||Object.keys(defaults).some(k=>!num(t.init[k],0,1e12)))throw Error('Invalid start')
   for(let a of t.ops){
+   if(a.type==='scenario'&&Number.isInteger(a.seed)&&num(a.seed,0,4294967295))continue
+   if(a.type==='scenario')throw Error('Invalid scenario')
+   if(a.type==='economy')continue
    if(a.type==='time'){
     if(!Number.isInteger(a.n)||!num(a.n,1,360)||(days+=a.n)>2e6)throw Error('Invalid time span')
    }else if(a.type==='params'){
@@ -60,6 +66,12 @@ function validate(o){
     if(!Number.isInteger(a.i)||a.i<0||a.name!=null&&!title(a.name))throw Error('Invalid company')
     if(a.type==='policy'&&(!num(a.effort,3,12)||!num(a.goal,0,8)||!num(a.price,.6,2)))throw Error('Invalid policy')
    }
+  }
+  if(t.pilot){
+   let b=t.pilot
+   if(!Number.isInteger(b.from)||b.from<0||b.from>t.ops.length||!Array.isArray(b.entries)||!Number.isInteger(b.seed)||!Number.isInteger(b.person)||b.person<0||b.person>6)throw Error('Invalid pilot')
+   if(!['mobile','deep','sprint'].includes(b.mode))throw Error('Invalid search mode')
+   for(let e of b.entries)if(!Number.isInteger(e.company)||e.company<0||!Number.isInteger(e.roots)||!Number.isInteger(e.start)||!Number.isInteger(e.at)||!Number.isFinite(e.delta)||!Number.isFinite(e.cash)||!Array.isArray(e.path)||e.path.some(v=>typeof v!=='string')||!Number.isInteger(e.end)||e.end>t.ops.length||e.end<1||!Array.isArray(e.notes)||e.notes.length!==8||e.notes.some(x=>typeof x!=='string')||typeof e.name!=='string'||!Number.isFinite(e.wealth)||!Number.isInteger(e.day)||typeof e.key!=='string'||!Number.isFinite(e.effect))throw Error('Invalid log')
   }
   let s=simulate(t)
   if(!Number.isFinite(worth(s)))throw Error('Invalid balance')

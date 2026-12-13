@@ -1,0 +1,69 @@
+if(typeof module!=='undefined')Object.assign(globalThis,require('./engine.js'))
+const objectives=[
+ ['Survive',12,'months without a cash crisis'],['Sustainable profit',6,'profitable months in a row'],
+ ['Financial stability',6,'months of fixed expenses in cash'],['Business autonomy',75,'% independent operations'],
+ ['Financial freedom',100,'% of living costs covered by net rent after interest'],
+ ['Millionaire',1e6,'RM net worth'],['Eight figures',1e7,'RM net worth'],['Nine figures',1e8,'RM net worth'],['Billionaire',1e9,'RM net worth'],
+ ['International reach',1,'foreign markets across companies'],['Diversification',3,'different industries'],['Legacy',20,'years with positive equity and 70% autonomy at review'],
+ ['Founder wellbeing',90,'wellbeing points'],['Expertise',80,'knowledge points']]
+function indicators(s){
+ let fixed=s.firms.reduce((a,f,i)=>a+economics(s,f,i).fixed,0)*30+s.p.living+s.debt*s.p.apr/1200
+ return [s.survived,s.streak,s.cash/fixed,autonomy(s)*100,Math.max(0,passive(s)-s.debt*s.p.apr/1200)/Math.max(1,s.p.living)*100,
+ ...Array(4).fill(worth(s)),new Set(s.firms.flatMap(f=>f.countries)).size,new Set(s.firms.map(f=>f.k)).size,worth(s)>0&&autonomy(s)>=.7?s.day/360:0,s.health,s.skill]
+}
+function milestone(s,goals){
+ let v=indicators(s)
+ v.forEach((x,i)=>{if(x>=goals[i]&&s.best[i]==null){s.best[i]=s.day;log(s,'Milestone · '+objectives[i][0])}})
+}
+function perform(s,o,goals){
+ if(o.type==='time'){
+  let left=o.n
+  while(left>0&&s.cash>=0){
+   let span=Math.min(left,30-s.day%30)
+   run(s,span);left-=span
+   if(s.cash<0)s.survived=0
+   milestone(s,goals)
+  }
+ }else if(!action(s,o))return false
+ milestone(s,goals)
+ return true
+}
+function simulate(t,skip=-1){
+ let s=start(t.init);milestone(s,t.goals)
+ for(let j=0;j<t.ops.length;j++){
+  let o=t.ops[j]
+  if(j===skip)continue
+  if(o.type==='time'&&s.cash<0&&skip!==-1)break
+  if(o.i!=null&&!s.firms[o.i]){if(skip<0)throw Error('Invalid company');continue}
+  let ok=perform(s,o,t.goals)
+  if(!ok&&skip<0)throw Error('Invalid decision')
+ }
+ return s
+}
+function parallel(t,j,name){
+ return {...copy(t),name,ops:copy(t.ops.slice(0,j))}
+}
+function newLine(name='Prime',init=defaults){return {name,init:{...init},ops:[],goals:objectives.map(x=>x[1])}}
+function validate(o){
+ const num=(x,l,h)=>Number.isFinite(x)&&x>=l&&x<=h, title=x=>typeof x==='string'&&x.trim()&&x.length<=55
+ if(o?.version!==1||!Array.isArray(o.lines)||!Number.isInteger(o.active)||!o.lines[o.active])throw Error('Invalid save')
+ let days=0
+ for(let t of o.lines){
+  if(!title(t.name)||!Array.isArray(t.ops)||!Array.isArray(t.goals)||t.goals.length!==objectives.length||t.goals.some(x=>!num(x,1,1e15)))throw Error('Invalid timeline')
+  if(Object.keys(t.init).length!==5||Object.keys(defaults).some(k=>!num(t.init[k],0,1e12)))throw Error('Invalid start')
+  for(let a of t.ops){
+   if(a.type==='time'){
+    if(!Number.isInteger(a.n)||!num(a.n,1,360)||(days+=a.n)>2e6)throw Error('Invalid time span')
+   }else if(a.type==='params'){
+    if(Object.entries(a.p).some(([k,v])=>!Object.hasOwn(limits,k)||!num(v,...limits[k])))throw Error('Invalid parameter')
+   }else {
+    if(!Number.isInteger(a.i)||a.i<0||a.name!=null&&!title(a.name))throw Error('Invalid company')
+    if(a.type==='policy'&&(!num(a.effort,3,12)||!num(a.goal,0,8)||!num(a.price,.6,2)))throw Error('Invalid policy')
+   }
+  }
+  let s=simulate(t)
+  if(!Number.isFinite(worth(s)))throw Error('Invalid balance')
+ }
+ return o
+}
+if(typeof module!=='undefined')module.exports={newLine,simulate,perform,parallel,validate,indicators}

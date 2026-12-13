@@ -60,7 +60,7 @@ const navs=[['flight','Opportunities','Autoplay'],['battle','cup','Battle'],['la
 function render(){
  let s=current,f=firmNow(),ec=economics(s,f,company),a=autonomy(s)
  el('nav').innerHTML=navs.map(([k,i,l])=>btn(k,icon(i)+(small()&&k==='lab'?'Strategy':l),k==='flight'?'on':'')).join('')
- let chip=btn('timelines',icon('branch',17)+'<span>'+esc(lineNow().name)+'</span>'+icon('down',15),'chip')
+ let chip=btn('timelines',icon('branch',17)+'<span>'+esc(Flight.viewName())+'</span>'+icon('down',15),'chip')
  el('tools').innerHTML=(small()?chip:'')+btn('settings','','','id="save" aria-label="Save and export"')+btn('settings',icon('settings',21),'','aria-label="Settings"')
  displaySave()
  let stat=(k,l,v,a='ledger')=>btn(a,'<span>'+icon(k,17)+l+'</span><b>'+v+'</b>','stat')

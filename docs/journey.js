@@ -155,7 +155,7 @@ const Flight=(()=>{
   ${control('journal',icon('list',18),'tool','Intelligence journal')}
   </div></div>`
   let old=root.querySelector('.brainInfo'),offset=old?.scrollTop||0
-  let same=old?.querySelector('h3')?.textContent===title
+  let same=old?.querySelector('h3')?.textContent===title&&old?.querySelector('.briefTitle')?.textContent.trim()===text
   root.innerHTML=pane
   if(same&&offset)root.querySelector('.brainInfo').scrollTop=offset
   if(pending){let node=names.indexOf(pending.action.group);el('nodes').children[node<0?8:node]?.classList.add('signal')}
@@ -167,7 +167,7 @@ const Flight=(()=>{
   let choices=select('persona','Entrepreneur',[[6,'Adaptive entrepreneur'],[-1,'Random personality'],...I.styles.slice(0,6).map((v,i)=>[i,v])],6)
   sheet('Autoplay',`<div class="kicker">Observe intelligence in action</div>
   ${active?`<h3>${esc(t.name)} · ${I.styles[b.person]}</h3>
-  <p class="meta">Market ${current.seed} · Search ${b.seed} · ${esc(mode)}</p>
+  <p class="meta">Market ${current.seed} · Search ${b.seed>>>0} · ${esc(mode)}</p>
   <div class="actions">${control('back','Back to journey','primary')+control('manual',recording?'Exit replay':'Take control')}</div>
   <div class="chips">${control('branch','Branch here')+control('restart','Restart')+control('setup','New journey')+control('stop','Stop')+(recording?'':(copilot?'':control('event','Next event'))+control('flip',copilot?'Switch to autonomous':'Switch to copilot'))+control('journal','Journal')+control('star','Save strategy')}</div>
   ${select('rate','Playback',speeds.map((v,i)=>[i,v]),rate)+select('level','Narration detail',[['Brief','Brief'],['Full','Full analysis']],detail)+select('frequency','Narration timing',[['Every review','Before and after moves'],['Outcomes only','Outcomes only']],pace)}
@@ -200,7 +200,7 @@ const Flight=(()=>{
   let b=t.pilot,list=b.entries
   focusEntry=t
   sheet('Intelligence journal',`<h3>${esc(t.name)} · ${I.styles[b.person]}</h3>
-  <p class="meta">Search seed ${b.seed} · ${list.length} reviews</p>
+  <p class="meta">Search seed ${b.seed>>>0} · ${list.length} reviews</p>
   ${list.length?`<div class="actions">${control('replay','Replay','primary')+control('star','Save strategy')}</div>`:''}
   ${pending?control('detail','Read proposed move','soft wide'):''}
   ${list.map((e,j)=>`<div class="card"><div class="kicker">${date(e.day)} · ${compact(e.wealth)}</div><h3>${esc(e.name)}</h3>
@@ -275,8 +275,8 @@ const Flight=(()=>{
   cancelBattle()
   match={people,years,count,seed,results:[],start:worth(current),done:false}
   sheet('Battle of Strategies','<div id="arena"></div>')
-  arena()
   let w=matchWorker=new Worker('pilot-worker.js?v=2')
+  arena()
   w.onerror=()=>{match.error='Worker failed. Completed journeys remain available.';cancelBattle();arena()}
   w.onmessage=({data:d})=>{
    if(w!==matchWorker)return
@@ -380,6 +380,6 @@ const Flight=(()=>{
   if(document.hidden){pause();cancelBattle();checking?.terminate();arena();if(worker){worker.terminate();worker=null;if(el('result'))el('result').innerHTML='<p>Analysis paused. Reopen the lab to run again.</p>'}}
  })
  el('panel').addEventListener('close',()=>{if(!el('panel').open){checking?.terminate();cancelBattle();if(active)paint()}})
- return {menu,battle,paint,pause,off,rivals,guide}
+ return {menu,battle,paint,pause,off,rivals,guide,viewName:()=>recording?.name||lineNow().name}
 })()
 function baseGuide(){return guide}

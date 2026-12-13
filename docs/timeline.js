@@ -1,4 +1,4 @@
-if(typeof module!=='undefined')Object.assign(globalThis,require('./engine.js'))
+if(typeof module!=='undefined')Object.assign(globalThis,require('./engine.js'),{Life:require('./life.js')})
 const objectives=[
  ['Survive',12,'months without a cash crisis'],['Sustainable profit',6,'profitable months in a row'],
  ['Financial stability',6,'months of fixed expenses in cash'],['Business autonomy',75,'% independent operations'],
@@ -8,6 +8,7 @@ const objectives=[
  ['Founder wellbeing',90,'wellbeing points'],['Expertise',80,'knowledge points']]
 function indicators(s){
  let fixed=s.firms.reduce((a,f,i)=>a+economics(s,f,i).fixed,0)*30+s.p.living+s.debt*s.p.apr/1200
+ if(s.life)fixed+=Life.household(s)
  return [s.survived,s.streak,s.cash/fixed,autonomy(s)*100,Math.max(0,passive(s)-s.debt*s.p.apr/1200)/Math.max(1,s.p.living)*100,
  ...Array(4).fill(worth(s)),new Set(s.firms.flatMap(f=>f.countries)).size,new Set(s.firms.map(f=>f.k)).size,worth(s)>0&&autonomy(s)>=.7?s.day/360:0,s.health,s.skill]
 }
@@ -62,6 +63,10 @@ function validate(o){
   if(!title(t.name)||!Array.isArray(t.ops)||!Array.isArray(t.goals)||t.goals.length!==objectives.length||t.goals.some(x=>!num(x,1,1e15)))throw Error('Invalid timeline')
   if(Object.keys(t.init).length!==5||Object.keys(defaults).some(k=>!num(t.init[k],0,1e12)))throw Error('Invalid start')
   for(let a of t.ops){
+   if(['origin','extend','life'].includes(a.type)){
+    if(typeof a.label!=='string'||a.label.length>1200)throw Error('Invalid life command')
+    continue
+   }
    if(a.type==='scenario'&&Number.isInteger(a.seed)&&num(a.seed,0,4294967295))continue
    if(a.type==='scenario')throw Error('Invalid scenario')
    if(a.type==='economy')continue
@@ -85,6 +90,7 @@ function validate(o){
    if(!Array.isArray(v.frames)||!Number.isInteger(v.pos)||v.pos<0||!v.frames[v.pos]||!Number.isInteger(v.through)||v.through>t.ops.length||typeof v.auto!=='boolean'||!Number.isInteger(v.rate)||!num(v.rate,0,3))throw Error('Invalid story')
    if([v.paused,v.replay].some(x=>x!=null&&typeof x!=='boolean'))throw Error('Invalid playback')
    for(let f of v.frames){
+    if(f.changes&&(!Array.isArray(f.changes)||f.changes.some(x=>!Array.isArray(x)||typeof x[0]!=='string'||!Number.isFinite(x[1])||typeof x[2]!=='string')))throw Error('Invalid changes')
     if(!Number.isInteger(f.at)||!Number.isInteger(f.end)||f.at<0||f.at>f.end||f.end>t.ops.length||!Number.isInteger(f.day)||f.day<0||![f.type,f.title,f.body,f.art,f.chapter].every(x=>typeof x==='string')||!Number.isFinite(f.cash)||!Number.isFinite(f.wealth))throw Error('Invalid scene')
     if(!['situation','decision','outcome','moment','crisis'].includes(f.type)||f.review!=null&&(!Number.isInteger(f.review)||f.review<0))throw Error('Invalid story index')
     if(f.why!=null&&(!Array.isArray(f.why)||f.why.some(x=>typeof x!=='string')))throw Error('Invalid explanation')

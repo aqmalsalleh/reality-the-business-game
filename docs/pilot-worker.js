@@ -1,4 +1,4 @@
-importScripts('engine.js?v=3','timeline.js?v=3','intelligence.js?v=3')
+importScripts('engine.js?v=4','life.js?v=4','timeline.js?v=4','intelligence.js?v=4')
 onmessage=({data:d})=>{
  try{
   if(d.job==='plan')postMessage({r:Intelligence.plan(d.s,d.b,d.mode)})

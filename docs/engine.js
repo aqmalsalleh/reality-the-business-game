@@ -29,12 +29,12 @@ function start(init={}){
  streak:0,survived:0,record:[],history:[],best:[],crises:0}
 }
 const inventory=s=>s.firms.reduce((a,f)=>a+f.value,0)
-const worth=s=>s.cash+s.assets+s.plant+inventory(s)-s.debt
-const independent=f=>1-.9*Math.exp(-.92*f.mgr-.39*f.tech-.17*f.ops-.09*f.ip)
+const worth=s=>s.cash+s.assets+s.plant+inventory(s)-s.debt+(s.life?Life.book(s.life):0)
+const independent=f=>f.dormant?1:1-.9*Math.exp(-.92*f.mgr-.39*f.tech-.17*f.ops-.09*f.ip)
 const autonomy=s=>s.firms.reduce((a,f)=>a+independent(f),0)/s.firms.length
 const focus=s=>s.jobs.reduce((a,j)=>a+j.load,0)
 const burden=s=>s.firms.reduce((a,f)=>a+(1-independent(f))*(5+Math.sqrt(f.n)+f.countries.length*.6),0)
-const free=s=>clamp((s.effort-focus(s))/Math.max(.1,burden(s)))
+const free=s=>clamp(((s.life?Math.min(s.effort,Life.room(s)):s.effort)-focus(s))/Math.max(.1,burden(s)))
 const passive=s=>s.assets*.045/12
 const last=s=>s.history[s.history.length-1]
 const credit=s=>Math.max(0,Math.floor((s.plant*.65+s.assets*.55+inventory(s)*.4+25000-s.debt)/1000)*1000)
@@ -74,6 +74,11 @@ function choices(s,i=0){
  if(s.debt)add('pay','Capital','Repay debt','Reduce principal and future interest charges.',Math.min(10000,s.debt,Math.max(1000,Math.floor(s.cash))))
  if(s.cash<0)add('rescue','Capital','Restructure','Raise RM 30,000 as emergency debt. Lose 18 reputation across all firms. Available during a cash crisis.',-30000)
  if(s.offer&&s.offer.i===i){let k=s.offer.k;add('offer','Opportunities',offerNames[k],offerEffect[k],{show:1450,bulk:2100,lab:8000,export:2550}[k],3,2,k==='lab'?.32:.09,'',k)}
+ if(s.life)for(let x of a){
+  if(f.dormant&&!['Capital','Knowledge'].includes(x.group))x.locked='Open a workshop in your story first'
+  if(x.load+focus(s)>Life.room(s))x.locked='Not enough free time'
+  if(x.cost>0&&s.cash-x.cost<Life.reserve(s))x.locked='Protected reserve'
+ }
  for(let x of a) x.risk=x.risk?Math.round(100*clamp(x.risk*(1.1-s.skill/140)+.08*(1-s.health/100),.01,.85))/100:0
  return a
 }
@@ -83,6 +88,8 @@ function enact(s,a){
  let f=s.firms[a.i],c=a.cost
  if(a.locked||!f||a.cost>0&&s.cash<a.cost||a.load+focus(s)>s.effort)return false
  s.cash-=c
+ if(s.life&&a.id==='reduce'){for(let k of ['half','morale','nExtra'])f[k]=(f[k]||0)*(f.n-1)/f.n}
+ if(s.life&&a.id==='unmanage')f.mgrExtra=(f.mgrExtra||0)*(f.mgr-1)/f.mgr
  switch(a.id){
  case 'reduce':f.n--;f.rep=Math.max(5,f.rep-4);expense(s,c);break
  case 'unmanage':f.mgr--;f.rep=Math.max(5,f.rep-3);expense(s,c);break
@@ -100,6 +107,8 @@ function enact(s,a){
 }
 function finish(s,j){
  let f=s.firms[j.i],fail=random(s.seed,j.end,700+j.i*71+String(j.id+j.arg).split('').reduce((n,c)=>Math.imul(31,n)+c.charCodeAt(0)|0,0))<j.risk
+ if(j.spec)return Life.finish(s,j,fail)
+ if(fail&&s.life)s.life.failed++
  // Optional event receipt for a story turn. Forecast copies never write to it.
  if(s.receipts&&!s.fast)s.receipts.push({id:j.id,i:j.i,arg:j.arg,label:j.label,cost:j.cost,cap:j.cap,day:s.day,fail})
  if(fail){
@@ -128,13 +137,18 @@ function finish(s,j){
 // Daily steady-state estimates before idiosyncratic order noise
 function economics(s,f,i,att=free(s)){
  let [,price,input,rate,orders,wage]=sectors[f.k],u=independent(f)
+ if(f.dormant)return {capacity:0,cost:input,channel:0,fixed:0,demand:0,price,execution:0}
  let execution=u+(1-u)*(.48+.52*att)*(.8+.0025*s.health)
  let capacity=Math.min(f.n,f.lines)*rate*(1+.33*Math.log1p(f.tech)+.15*Math.log1p(f.ops))*execution
+ if(s.life)capacity*=Math.max(.1,1-((f.half||0)-(f.morale||0))/Math.max(1,f.n))
  let cost=input*s.p.cost*(1-.21*(1-Math.exp(-.32*f.ops-.26*f.ip)))*(s.weather<0?1.18:1)
  let channel=(1-f.web)*s.p.fee/100+f.web*.035
  let fixed=65+wage*f.n+14*f.lines+175*f.mgr+39*f.tech+35*f.ip+24*(f.products-1)+f.countries.length*96+f.web*92
+ let paid=f.adUntil>=s.day?(f.adSpend||0):0
+ if(s.life)fixed+=(f.nExtra||0)+(f.mgrExtra||0)+paid/30
  let reach=(.56+.008*f.rep)*(1+.27*(1-Math.exp(-f.fans/3400))+.055*Math.log(s.firms.length))*(1+.65*Math.log1p(f.ads))
  let demand=orders*s.p.demand*s.market*reach*Math.pow(f.price,-s.p.elasticity)*(1+.38*Math.log(f.products)+.52*f.countries.length+.2*Math.log1p(f.ip))*(1-f.rival)*(.94+s.skill*.0025)
+ if(paid)demand*=1+(.45+.12*[1-f.web,f.rep/100,f.web][f.channel])*(1-Math.exp(-paid/2700))
  if(s.weather)demand*=s.weather>0?1.22:.74
  if(s.boost===i&&s.promo>s.day)demand*=s.lift
  if(s.rivals)demand=Math.min(demand,orders*s.p.demand*s.market*(1.85+.8*f.countries.length))
@@ -143,6 +157,7 @@ function economics(s,f,i,att=free(s)){
 function tick(s){
  if(s.cash<0)return false
  let d=++s.day,r=c=>random(s.seed,d,c),shock=s.p.shock
+ if(s.life)Life.daily(s)
  if(d%30===1){
   s.market=clamp(1+(s.market-1)*.73+(r(1)-.5)*.53*shock,.42,1.72)
   s.weather=r(2)<.18*shock?(r(3)<.55?-1:1):0
@@ -193,6 +208,7 @@ function tick(s){
   let w=worth(s)
   s.peak=Math.max(s.peak,w);s.drawdown=Math.max(s.drawdown,(s.peak-w)/Math.max(1,s.peak))
  }
+ if(s.life)Life.closeDay(s)
  if(s.cash<0){s.crises++;log(s,'Cash exhausted · trading suspended')}
  if(!s.fast&&d%30===0){
   let l=last(s),net=s.earnings-(l?.total||0)
@@ -205,12 +221,18 @@ function tick(s){
 }
 function run(s,n){while(n-->0&&tick(s)){}return s}
 function action(s,o){
+ if(o.type==='origin')return Life.origin(s,o.config)
+ if(o.type==='extend'){
+  if(!s.life||!Number.isInteger(o.months)||o.months<1||o.months>1200)return false
+  s.life.limit+=30*o.months;return true
+ }
+ if(o.type==='life')return !!Life.quote(s,o.steps,true).a
  if(o.type==='scenario'){s.seed=o.seed;return true}
  if(o.type==='economy'){if(!s.rivals)evolve(s);return true}
  if(o.type==='time'){run(s,o.n);return true}
  if(o.type==='params'){Object.assign(s.p,o.p);log(s,'World assumptions updated');return true}
  if(o.type==='policy'){
-  let f=s.firms[o.i];if(!f||o.effort<focus(s))return false
+  let f=s.firms[o.i];if(!f||o.effort<focus(s)||f.dormant)return false
   s.effort=o.effort;f.price=o.price;f.goal=o.goal;log(s,'Operating policy updated · '+f.name);return true
  }
  let a=choices(s,o.i).find(x=>x.id===o.id&&x.arg===o.arg)

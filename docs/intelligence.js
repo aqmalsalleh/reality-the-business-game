@@ -35,20 +35,22 @@ function utility(s,p){
  let bonus=[28000*Math.log1p(v.tech)+42000*v.autonomy+350*s.skill,
   28000*v.volume+7500*Math.log1p(s.firms[0].products),32000*v.sectors+19000*v.reach+8000*Math.log(s.firms.length),
   .52*buffer-.9*s.debt+27000*Math.min(1,v.freedom),9000*v.sectors+13000*Math.log1p(sum(s.firms,f=>f.ip+f.products)),11000*v.autonomy+120*s.skill][a]
- return v.wealth+bonus+v.health*130+(a===3?2:1)*Math.min(0,s.cash-18000)-.08*s.debt
+ return (s.life?Life.score(s):0)+v.wealth+bonus+v.health*130+(a===3?2:1)*Math.min(0,s.cash-18000)-.08*s.debt
 }
 function fork(s,seed=s.seed){
- return {...s,seed,fast:true,rivals:cloneMarkets(s),history:[],events:[],jobs:[...s.jobs],firms:s.firms.map(f=>({...f,countries:[...f.countries]}))}
+ return {...s,...(s.life?{life:Life.clone(s.life),p:{...s.p}}:{}),seed,fast:true,rivals:cloneMarkets(s),history:[],events:[],jobs:[...s.jobs],firms:s.firms.map(f=>({...f,countries:[...f.countries]}))}
 }
 const key=o=>o.type==='policy'&&o.label.startsWith('Work')?'hours'+o.effort:o.type==='policy'?'price'+Math.round(100*o.price):o.id
 const code=o=>[key(o),o.i,o.arg,o.effort].join('/')
 function command(o){
+ if(o.type==='life')return {type:'life',id:o.id,steps:o.steps,label:o.label,i:o.i}
  if(o.type==='policy')return {type:o.type,label:o.label,i:o.i,price:o.price,effort:o.effort,goal:o.goal}
  return {id:o.id,arg:o.arg,i:o.i,label:o.label}
 }
 const apply=(s,o)=>o.id==='wait'||!!s.firms[o.i]&&action(s,command(o))
 const idle=()=>({id:'wait',arg:null,i:0,label:'Hold course',cost:0,days:0,load:0,risk:0})
 function bias(s,a,p,history){
+ if(a.type==='life')return (a.bias||0)-history.slice(-3).filter(x=>x.key===a.id).length*1.5
  let f=s.firms[a.i],e=economics(s,f,a.i),id=a.id,load=e.demand/Math.max(.1,e.capacity),k=key(a)
  let z=0
  if(a.type==='policy'){
@@ -96,12 +98,14 @@ function available(s,p,history){
    if(s.jobs.some(j=>j.id==='offer')&&a.id==='offer')continue
    list.push(a)
   }
+  if(f.dormant)continue
   for(let price of [.93,1,1.12,1.25,1.4,1.55,1.72]){
    if(Math.abs(price-f.price)<.01)continue
    list.push({type:'policy',price,i,effort:s.effort,goal:f.goal,cost:0,days:0,load:0,risk:0,label:'Set price to '+Math.round(100*price)+'%'})
   }
   if(!i)for(let effort of [5,8,10])if(effort!==s.effort&&effort>=focus(s))list.push({type:'policy',price:f.price,i,effort,goal:f.goal,cost:0,days:0,load:0,risk:0,label:'Work '+effort+' hours a day'})
  }
+ if(s.life)list.push(...Life.options(s))
  let recent=history.slice(-3)
  return list.filter(o=>o.id==='wait'||!recent.some(e=>e.code===code(o)&&['loan','pay','sell','asset','reduce','hire'].includes(o.id)||e.code===code(o)&&o.type==='policy'))
 }
@@ -128,9 +132,16 @@ function resample(pop,rng,enabled=true){
   return {...q,state:fork(q.state),path:q.path.slice(),log:0}
  })
 }
+function forecast(s,seed){
+ let q=fork(s,seed)
+ if(s.life)for(let [j,k] of ['demand','cost','elasticity'].entries()){
+  q.p[k]=clamp(q.p[k]*(1+(random(seed,17,j+900)-.5)*.16),...limits[k])
+ }
+ return q
+}
 function advance(s,o,days){
  if(s.cash>=0)apply(s,o)
- run(s,days)
+ run(s,s.life?Math.min(days,Life.left(s)):days)
 }
 function generate(s,b,p,setting,rng,flags){
  let [width,rep,depth]=setting,history=b.entries
@@ -140,7 +151,7 @@ function generate(s,b,p,setting,rng,flags){
  prices.sort((a,c)=>bias(s,c,p,history)-bias(s,a,p,history))
  for(let o of [idle(),prices[0]])if(o&&!starts.some(a=>code(a)===code(o)))starts.push(o)
  let particles=[],best=new Map(),cycles=0,days=0
- for(let o of starts)for(let j=0;j<rep;j++)particles.push({state:fork(s,Math.floor(rng()*4294967296)),path:[o],log:0})
+ for(let o of starts)for(let j=0;j<rep;j++)particles.push({state:forecast(s,Math.floor(rng()*4294967296)),path:[o],log:0})
  let base=utility(s,p),penalty=Math.max(55000,Math.abs(worth(s))*.65)
  for(let d=0;d<depth;d++){
   for(let q of particles){
@@ -174,11 +185,11 @@ function generate(s,b,p,setting,rng,flags){
 function evaluate(s,path,p,seeds,depth,book){
  let outcomes=[],u=[],bad=0,liquid=0,actionCount=0
  for(let seed of seeds){
-  let q=fork(s,seed)
+  let q=forecast(s,seed)
   for(let j=0;j<depth&&q.cash>=0;j++){
    let a=path[j]
    if(a&&a.id!=='wait'&&apply(q,a))actionCount++
-   let before=q.day;run(q,90);book.days+=q.day-before
+   let before=q.day;run(q,q.life?Math.min(90,Life.left(q)):90);book.days+=q.day-before
   }
   outcomes.push(worth(q));u.push(utility(q,p));bad+=+(q.cash<0);liquid+=q.cash
  }
@@ -189,6 +200,12 @@ function evaluate(s,path,p,seeds,depth,book){
 function plan(s,b,mode='mobile',flags={}){
  if(s.cash<0)throw Error('Cash crisis')
  let p=priorities(s,b.person,b.seed),setting=flags.setting||budgets[mode]||budgets.mobile
+ if(s.life){
+  setting=setting.slice()
+  setting[2]=Math.max(1,Math.min(setting[2],Math.ceil(Life.left(s)/90)))
+  p.tail=clamp(p.tail+[.2,0,-.1][s.life.risk],.05,.9)
+  p.aim=Life.aims[s.life.goal]+' · '+p.aim
+ }
  let [, ,depth,keep,n]=setting,idx=0,rng=()=>random(b.seed,s.day+8501,++idx)
  let book=generate(s,b,p,setting,rng,flags)
  let draw=n=>Array.from({length:n},()=>Math.floor(rng()*4294967296))
@@ -230,7 +247,7 @@ function explain(s,r){
  let a=r.action,f=s.firms[a.i],v=economics(s,f,a.i)
  let gap=v.demand-v.capacity,margin=v.price*(1-v.channel)-v.cost
  let observed=f.name+' has '+round(v.demand)+' potential orders/day and capacity for '+round(v.capacity)+'. Cash is '+cash(s.cash)+'.'
- let issue=s.cash<20000?'Cash is below the RM 20,000 reserve target.':margin<0?'At current input costs, each sale loses '+cash(-margin)+' before overhead.':
+ let issue=f.dormant?'Your job pays '+cash(s.life.income)+' each month. The workshop is not open yet.':s.cash<20000?'Cash is below the RM 20,000 reserve target.':margin<0?'At current input costs, each sale loses '+cash(-margin)+' before overhead.':
  free(s)<.8?'Founder time covers '+percent(free(s))+' of supervision needs.':gap>0?
  'Demand exceeds capacity by '+percent(gap/Math.max(.01,v.capacity))+'. Extra orders may go unfilled.':percent(-gap/v.capacity)+' of capacity is idle at current demand.'
  let compared=r.alternatives.map(x=>x.name+' · '+cash(x.mid)+' median · '+percent(x.risk)+' crisis').join(' / ')
@@ -238,7 +255,8 @@ function explain(s,r){
  let delta=r.mid-r.base
  why+=Math.abs(delta)<.5?' Its median matches holding course.':' Its median ends '+cash(Math.abs(delta))+(delta>0?' above':' below')+' holding course.'
  let impact=''
- if(a.type==='policy'){
+ if(a.type==='life'){impact=a.desc}
+ else if(a.type==='policy'){
   let trial=fork(s);apply(trial,a)
   let next=economics(trial,trial.firms[a.i],a.i),m=next.price*(1-next.channel)-next.cost
   impact='At current conditions this shifts potential orders from '+round(v.demand)+' to '+round(next.demand)+'/day, unit margin from '+cash(margin)+' to '+cash(m)+' and capacity from '+round(v.capacity)+' to '+round(next.capacity)+'/day.'
@@ -249,13 +267,14 @@ function explain(s,r){
  why=impact+' '+why
  let trade=a.days?cash(a.cost)+' upfront, '+a.load+' h/day for '+a.days+' days. Failure chance '+percent(a.risk)+'. ':
  a.id==='wait'?'No commitment. Operating expenses continue. ':a.type==='policy'?'Immediate, no setup cost. Sales respond to price and available hours. ':cash(Math.abs(a.cost))+(a.cost<0?' received. ':' paid. ')
- let forecast=trade+'Over '+r.depth*3+' months, '+r.n+' matched trials gave '+cash(r.mid)+' median net worth, '+cash(r.low)+' at P10 and '+percent(r.risk)+' cash crises.'
+ let forecast=trade+'Over '+(s.life?Math.min(Life.left(s),r.depth*90)+' days':r.depth*3+' months')+', '+r.n+' matched trials gave '+cash(r.mid)+' median net worth, '+cash(r.low)+' at P10 and '+percent(r.risk)+' cash crises.'
  return [observed,issue,compared||'No other finalist.',r.name,why,forecast]
 }
 function pilot(person,seed,from=0,mode='mobile'){
  return {person,seed,from,entries:[],mode}
 }
 function terminal(s,b){
+ if(s.life&&!Life.left(s))return 'Destination reached. Return to your story to extend it.'
  if(s.cash<0)return 'Cash crisis · trading suspended. Take control to recover.'
  if(b.entries.length>=240)return '240-decision budget reached. Start another chapter from here.'
  let last=b.entries.slice(-8)
@@ -264,6 +283,7 @@ function terminal(s,b){
  return ''
 }
 function executeTurn(s,t,r,span=90,skip=false){
+ if(s.life){span=Math.min(span,Life.left(s));if(!span)throw Error('Destination reached')}
  let b=t.pilot,notes=r.playerNotes||explain(s,r),before=snapshot(s),shadow=fork(s),old=s.day,at=t.ops.length
  let o=command(r.action),events=s.events[0],jobs=s.jobs.length
  if(o.id!=='wait'){
@@ -319,6 +339,7 @@ function climate(seed){
 }
 function trial(source,seed,person,years,ordinal){
  let t=parallel(source,source.ops.length,'Trial')
+ if(simulate(t).life)t.ops.push({type:'extend',months:years*12,label:'Independent experiment'})
  // Change future shocks only. The same observed history precedes every contestant.
  t.ops.push({type:'scenario',seed,label:'Matched environment '+ordinal})
  let r=journey(t,person,seed^1527853,years)

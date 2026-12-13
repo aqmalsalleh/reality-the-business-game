@@ -54,7 +54,7 @@ const Flight=(()=>{
   if(I.terminal(current,b)){pause();return}
   if(pending)return commitTurn(single,skip)
   error='';running=true;thinking=true;paint()
-  const w=job=new Worker('pilot-worker.js?v=3')
+  const w=job=new Worker('pilot-worker.js?v=4')
   w.onerror=()=>job===w&&fail('Search stopped. Retry or choose Quick in Autoplay.')
   w.onmessage=({data})=>{
    if(job!==w)return
@@ -236,7 +236,7 @@ const Flight=(()=>{
   <div id="robust"><p>Replaying this sequence under 16 new shock paths…</p></div>
   ${control('replay','Replay this journey','primary wide')+control('read','Open journal','soft wide')+(!t.star?control('star','Save strategy','soft wide'):'')+control('library','Strategy library','soft wide')}`)
   checking?.terminate()
-  let w=checking=new Worker('pilot-worker.js?v=3')
+  let w=checking=new Worker('pilot-worker.js?v=4')
   w.onmessage=({data})=>{
    w.terminate()
    let node=el('robust'),q=data.test
@@ -275,7 +275,7 @@ const Flight=(()=>{
   cancelBattle()
   match={people,years,count,seed,results:[],start:worth(current),done:false}
   sheet('Battle of Strategies','<div id="arena"></div>')
-  let w=matchWorker=new Worker('pilot-worker.js?v=3')
+  let w=matchWorker=new Worker('pilot-worker.js?v=4')
   arena()
   w.onerror=()=>{match.error='Worker failed. Completed journeys remain available.';cancelBattle();arena()}
   w.onmessage=({data:d})=>{

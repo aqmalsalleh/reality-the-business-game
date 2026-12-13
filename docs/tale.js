@@ -32,7 +32,7 @@ function home(s){
 }
 function frame(t,s,type,at,title,body,art,extra={}){
  let v=t.story
- let f={type,day:s.day,at,end:t.ops.length,chapter:chapter(s),title,body,art,cash:s.cash,wealth:worth(s),...extra}
+ let f={type,day:s.day,...(s.life?{age:Math.floor(s.life.age/12),limit:s.life.limit,gen:s.life.gen}:{}),at,end:t.ops.length,chapter:chapter(s),title,body,art,cash:s.cash,wealth:worth(s),...extra}
  v.frames.push(f);v.through=f.end;v.pos=v.frames.length-1
  return f
 }
@@ -44,6 +44,10 @@ const offerBenefit=a=>({show:'A live showcase could double demand for twelve day
 function situation(t,s){
  let at=t.ops.length
  if(crisis(s))return frame(t,s,'crisis',at,'The doors stay shut',`You’re short of ${rm(s.cash)}. Trading has stopped. You can try to free up cash or take on more debt. How will you cover the gap?`,'rain')
+ if(s.life){
+  let scene=Life.context(s)
+  if(scene)return frame(t,s,'situation',at,...scene)
+ }
  let f=s.firms[0],v=economics(s,f,0),d=n(v.demand),cap=n(v.capacity),a=s.history.at(-1),p=s.history.at(-2)
  let frames=t.story.frames,notes=frames.slice().reverse().find(x=>x.results&&x.day===s.day&&x.end===at)?.results,pool=[]
  let add=(title,body,art)=>pool.push([title,body,art])
@@ -59,21 +63,21 @@ function situation(t,s){
   }
   if(notes?.cheaper&&notes.atFirm===0)add('A rival cuts its price',`One of your competitors now charges ${rm(notes.cheaper)}. Your own price is ${rm(v.price)}. Cutting yours could attract buyers, but you’d keep less on each sale.`,'shop')
   if(s.weather<0)add('A squeeze on both sides',`There’s less demand and input costs are up. Making one abaya now costs about ${rm(v.cost)}. You still have ${head(f)} people on the payroll.`,'rain')
-  if(notes?.missed>Math.max(4,notes?.requests*.05)&&notes.atFirm===0)add('Orders you had to turn away',`Arabista missed ${notes.missed.toLocaleString('en-US')} out of ${notes.requests.toLocaleString('en-US')} orders over the last ${notes.span} days. ${d<cap?'The rush has eased. How much would you spend to be ready if it returns?':'A bigger team might help, but every new hire adds to payroll.'}`,'parcels')
+  if(notes?.missed>Math.max(4,notes?.requests*.05)&&notes.atFirm===0)add('Orders you had to turn away',`${f.name} missed ${notes.missed.toLocaleString('en-US')} out of ${notes.requests.toLocaleString('en-US')} orders over the last ${notes.span} days. ${d<cap?'The rush has eased. How much would you spend to be ready if it returns?':'A bigger team might help, but every new hire adds to payroll.'}`,'parcels')
   if(d>cap)add('More orders than hands',`Your team can make about ${cap} abayas a day. At today’s price, you could sell around ${d}. Do you make room for more work or earn more from each piece?`,'work')
   if(cap>d)add('Room for more orders',`Your workshop can make about ${cap} abayas a day. At ${rm(v.price)} each, you expect buyers for about ${d}. You still pay the whole team on quiet days.`,'shop')
   if(s.offer&&s.offer.i===0&&s.day>0){
    let q=choices(s).find(x=>x.id==='offer')
-   if(q&&!q.locked)add('A window opens',`${q.label} is available at Arabista for ${rm(q.cost)}. ${offerBenefit(q)} You have until ${1+s.offer.end%30} ${month(s.offer.end)} to say yes.`,'shop')
+   if(q&&!q.locked)add('A window opens',`${q.label} is available at ${f.name} for ${rm(q.cost)}. ${offerBenefit(q)} You have until ${1+s.offer.end%30} ${month(s.offer.end)} to say yes.`,'shop')
   }
   if(p&&a&&Math.abs(a.net-p.net)>=500)add(a.net>p.net?'A better month':'A change in the books',`Two months ago you ${prof(p.net)}. Last month you ${prof(a.net)}. You have ${rm(s.cash)} in cash as you weigh your next move.`,a.net<0?'rain':'parcels')
-  if(f.lines>f.n)add('An empty workstation',`You’ve equipped ${f.lines} workstations at Arabista, but only ${f.n} people can use them at once. A new tailor costs ${rm(sectors[f.k][5])} a day in wages.`,'work')
+  if(f.lines>f.n)add('An empty workstation',`You’ve equipped ${f.lines} workstations at ${f.name}, but only ${f.n} people can use them at once. A new tailor costs ${rm(sectors[f.k][5])} a day in wages.`,'work')
   if(s.firms.length>1)add('One pair of hands',`You now own ${s.firms.length} businesses. They share the same ${rm(s.cash)} in cash and the same ${s.effort} hours of your day. Which one needs you most?`,'city')
-  if(f.web<.5&&s.day>0)add('Who owns the relationship?',`About ${per(1-f.web)} of your sales at Arabista go through other platforms. ${s.p.fee>3.5?'You pay less in fees when buyers come to you directly.':'Running a store of your own comes with support costs.'}`,'shop')
+  if(f.web<.5&&s.day>0)add('Who owns the relationship?',`About ${per(1-f.web)} of your sales at ${f.name} go through other platforms. ${s.p.fee>3.5?'You pay less in fees when buyers come to you directly.':'Running a store of your own comes with support costs.'}`,'shop')
   if(f.tech>0)add('A quieter workshop',`You’ve added automation at Arabista. It costs ${rm(39*f.tech*30)} a month to run. Your team now has the capacity to make about ${cap} abayas a day.`,'tech')
   if(f.countries.length)add('Beyond Malaysia',`Arabista now serves ${f.countries.length===1?f.countries[0]:f.countries.length+' overseas markets'}. Reaching those buyers costs ${rm(f.countries.length*96*30)} a month, even when orders slow down.`,'port')
   if(s.debt>0)add('A balance still due',`You owe ${rm(s.debt)}. At today’s rate that costs about ${rm(s.debt*s.p.apr/1200)} a month in interest. Money spent repaying it can’t fund another project.`,'begin')
-  add('The next move',`Arabista can make about ${cap} pieces a day. You have ${rm(s.cash)} in cash. Where could that money make the most difference?`,f.tech?'tech':'work')
+  add('The next move',`${f.name} can make about ${cap} pieces a day. You have ${rm(s.cash)} in cash. Where could that money make the most difference?`,f.tech?'tech':'work')
  }
  let used=new Set(frames.slice(-12).map(z=>z.title)),[title,body,art]=pool.find(x=>!used.has(x[0]))||pool.find(x=>x[0]!==frames.findLast(z=>z.type==='situation')?.title)||pool[0]
  return frame(t,s,'situation',at,title,body,art)
@@ -106,16 +110,26 @@ function moves(s,t){
   if(a&&!featured.includes(a)&&!(seen.has(a.id)&&['mgr','ads','loan','reduce','line','new'].includes(a.id)))featured.push(a)
   if(featured.length===3)break
  }
+ if(s.life){
+  let f=s.firms[0],l=s.life
+  let extras=Life.options(s)
+  let preferred=f.dormant?['studio','time','rent']:l.building?['marketing','time']:l.goal===4?['election','serve']:l.goal===3?['travel','rent']:l.goal===5?['mentor','school']:l.goal===2?['school','time']:s.day%180===0?['school','travel','time']:['serve','rent']
+  let pick=preferred.map(k=>extras.find(x=>x.steps[0].k===k)).filter(Boolean)
+  if(f.dormant)featured=[...pick,...featured].slice(0,3)
+  else if(pick.length)featured.splice(2,1,pick[0])
+  return [...featured,idle(),...list.filter(x=>!featured.includes(x))]
+ }
  return [...featured,idle(),...list.filter(x=>!featured.includes(x))]
 }
 function describe(s,a){
+ if(a.type==='life')return Life.describe(s,a)
  let f=s.firms[a.i],k=kind(a),v=economics(s,f,a.i),higher=a.price>f.price,name=f.name
  let cut=k==='price'?rm(sectors[f.k][1]*a.price):''
  let sector=sectors[a.arg]?.[0]||'a new industry'
  let map={
  price:[(higher?'Raise':'Lower')+' the price to '+cut,higher?'More per sale, fewer potential buyers':'Reach more buyers, keep less per sale','shop',`You change the price at ${name} from ${rm(v.price)} to ${cut}. ${higher?'You could earn more on each sale, but some buyers may walk away.':'You hope to reach more buyers, even if it means keeping less on each sale.'}`],
  hours:[`Work ${a.effort} hours a day`,a.effort>s.effort?'More time for the business':'Less time to supervise the team','begin',`You set aside ${a.effort} hours a day for your businesses. ${a.effort>s.effort?'That gives you more time to supervise work, at a possible cost to your wellbeing.':'That leaves more time for yourself, but the team may have to cope with less help.'}`],
- wait:['Give it three months','No new spending commitments','begin','You leave things as they are for another three months. Existing bills still come due, but you keep your options open.'],
+ wait:[s.life&&Life.left(s)<90?'Wait until the review':'Give it three months','No new spending commitments','begin','You leave things as they are for another three months. Existing bills still come due, but you keep your options open.'],
  ops:['Improve the workflow','Make more with less waste','work','You reorganise the work at '+name+'. If it works, each person could produce more and each piece would cost less to make.'],
  line:[f.k?'Add two workstations':'Expand the workshop','Two extra stations still need people','work','You order two more workstations for '+name+'. The extra space will only help once there are enough people to use it.'],
  hire:[f.k?'Hire a specialist':'Hire a tailor',rm(sectors[f.k][5])+' more in daily wages','work','You set out to hire another person for '+name+'. Extra hands could lift output if there’s a station available.'],
@@ -170,7 +184,19 @@ function proposal(t,s,r,player=false){
 
  }
  if(a.days&&a.risk>=.15&&!(r.risk>=.25)&&body.split(' ').length<47)body+=' It might not pay off.'
+ if(s.life&&a.type==='life'){
+  title=a.label
+  body=z.reason
+  if(a.days)body+=' Allow '+a.days+' days.'
+  if(a.risk)body+=' The chance of a setback is '+per(a.risk)+'.'
+ }
+ if(s.life&&k==='wait'&&Life.left(s)<90){title='Hold steady';body='You leave existing commitments in place until this chapter ends. Regular bills still fall due.'}
  let at=t.ops.length,rec=frame(t,s,'decision',at,title,body,z.art,{player,key:I.code(a)})
+ if(s.life){
+  rec.action=copy(a)
+  if(a.cost)rec.changes=[[a.cost<0?(k==='loan'?'Borrowing':'Cash in'):'Cash upfront',Math.round(-a.cost),'RM']]
+  if(a.days)rec.changes=[...(rec.changes||[]),['Time needed',a.days,'days']]
+ }
  if(!player)rec.why=I.explain(s,r)
  return rec
 }
@@ -214,7 +240,9 @@ function receipt(s,t,r,old,e,j,player){
  let extra={results:q,review:j,player,elapsed:period(span),move:z.title}
  let job=s.receipts.find(x=>x.id===a.id&&x.i===a.i&&a.arg===x.arg)
  let title,body,art=z.art
- if(job){
+ if(s.life&&a.type==='life'){
+  ;[title,body,art]=Life.outcome(s,old,a)
+ }else if(job){
   ;[title,body,art]=settlement(s,job,art)
  }else if(a.days){
   title='Work unfinished';body='The project at '+f.name+' is still underway. The money has been committed, and the result is still uncertain.'
@@ -251,13 +279,25 @@ function receipt(s,t,r,old,e,j,player){
  else if(job?.fail&&m>.5)financial='Even after that loss, you made '+rm(m)+' in total profit over these '+span+' days.'
  else if(m<-.5)financial='You lost '+rm(m)+' overall during these '+span+' days.'
  else if(s.cash<old.cash&&m>0)financial='You made '+rm(m)+' in profit, yet cash fell by '+rm(old.cash-s.cash)+'.'
+ if(s.life){
+  let pay=s.life.earned-old.life.earned
+  if(pay>0&&!crisis(s))financial='You earned '+rm(pay)+' from employment. Household spending came to '+rm(q.draws)+'. Your net worth '+delta(q.oldWorth,worth(s))+'.'
+  extra.changes=Life.deltas(s,old,a)
+  extra.salary=pay
+  if(z.k==='wait'&&f.dormant){title='Another payday';body='You kept your job for this period without opening a workshop.'}
+  if(z.k==='wait'&&span<90)extra.move='Hold steady'
+ }
  if(!crisis(s)&&m<0&&['begin','city'].includes(art))art='rain'
  let result=frame(t,s,'outcome',e.at,title,(body+' '+financial).replace(/\b1 days\b/g,'1 day'),art,extra)
  for(let x of s.receipts)if(x!==job){
   let [h,b,p]=settlement(s,x,x.i?'city':({auto:'tech',ip:'tech',world:'port',buy:'city',launch:'city',web:'shop',rest:'rest'}[x.id]||'work'))
   frame(t,s,'outcome',e.at,h,'An earlier commitment came due. '+x.label+' at '+s.firms[x.i].name+'. '+b,p,{review:j,player})
  }
- if(!crisis(s))moment(t,s,e,old,q,j,player)
+ if(s.life&&!crisis(s)){
+  for(let event of s.life.news.filter(n=>n.day>old.day&&n.title!==title))
+   frame(t,s,'moment',e.at,event.title,event.body,event.art,{review:j,player})
+ }
+ if(!crisis(s)&&!s.firms[0].dormant)moment(t,s,e,old,q,j,player)
  t.story.pos=t.story.frames.indexOf(result)
  return result
 }
@@ -266,12 +306,12 @@ function moment(t,s,e,old,q,j,player){
  let has=k=>past.some(x=>x.badge===k)
  let awards=[
  ['legacy',s.day>=7200&&A>=.7&&worth(s)>0,'Built to last','Twenty years or more have passed. You still have positive net worth and most day-to-day work can run without you.','city'],
- ['freedom',v.freedom>=1&&s.p.living>0,'Your time is yours',`After interest, rent alone now covers your monthly living costs of ${rm(s.p.living)}. You have more choice about how to spend your days.`,'rest'],
+ ['freedom',v.freedom>=1&&s.p.living>0&&(!s.life||passive(s)-s.debt*s.p.apr/1200>=s.p.living+Life.household(s)),'Your time is yours',`After interest, rent alone now covers your monthly living costs of ${rm(s.p.living)}. You have more choice about how to spend your days.`,'rest'],
  ['million',worth(s)>=1e6,'Seven figures','Your net worth has reached RM1 million or more. That includes equipment, inventory and property after debt. Of that wealth, '+rm(s.cash)+' is cash.','city'],
  ['team',A>=.75,'Leaving work behind','Across your companies, at least three quarters of everyday operations can now run without your direct help. You can finally step back from much of the routine.','rest'],
  ['year',s.streak>=12,'A full year in profit','For twelve months in a row you ended each month with a profit. A bad month could still come, but you’ve kept this going for a full year.','begin'],
- ['direct',f.web>.5,'A shop of your own','More than half of Arabista’s sales now come directly to you. You still pay to run your store, but most orders no longer depend on another platform.','shop'],
- ['reserve',indicators(s)[2]>=6,'Breathing room','You now have enough cash for six months of current fixed costs, interest and living expenses. New stock and projects would cost extra.','begin'],
+ ['direct',f.web>.5,'A shop of your own','More than half of your first company’s sales now come directly to you. You still pay to run your store, but most orders no longer depend on another platform.','shop'],
+ ['reserve',indicators(s)[2]>=6&&(!s.life||s.cash>=6*Life.fixed(s)),'Breathing room','You now have enough cash for six months of current fixed costs, interest and living expenses. New stock and projects would cost extra.','begin'],
  ['heal',old.crises&&s.streak>=3&&s.survived>=3&&s.cash>20000,'Back on your feet','After running out of cash earlier in your journey, you now have more than RM20,000 available and a run of profitable months.','work']]
  let found=awards.find(([k,test])=>test&&!has(k))
  if(found){

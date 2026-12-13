@@ -35,6 +35,10 @@ async function save(){
  displaySave()
 }
 function commit(o){
+ if(current.life){
+  if(!Life.left(current)){toast('Return to the story to extend this chapter.');return false}
+  if(o.type==='time')o.n=Math.min(o.n,Life.left(current))
+ }
  Flight.off()
  if(o.type==='time'&&current.cash<0)return false
  let before=current.day
@@ -125,8 +129,8 @@ function graph(s,r){
 }
 function ledger(){
  let s=current,l=last(s)
- sheet('Accounts',graph(s)+(worth(s)<0?'<p class="bad">Negative equity. Liabilities exceed book assets. Trading continues while cash remains available.</p>':'')+`<div class="card">${row('Consolidated net worth',money(worth(s)),'mint')+row('Cash',money(s.cash))+row('Rental property',money(s.assets))+row('Equipment incl. work in progress',money(s.plant))+row('Inventory at cost',money(inventory(s)))+row('Debt outstanding',money(s.debt))+row('Credit available',money(credit(s)))}</div>
- <h3>Since inception</h3>${row('Revenue',money(s.revenue))+row('Cost of sales',money(-s.unitCosts))+row('Channel fees',money(-s.fees))+row('Operations & storage',money(-s.fixed))+row('Projects & realised losses',money(-s.spend))+row('Rent earned',money(s.rent))+row('Interest',money(-s.interest))+row('Depreciation',money(-s.wear))+row('Net profit',money(s.earnings),'mint')+row('Owner withdrawals',money(-s.draws))+row('Change in cash',money(s.cash-lineNow().init.cash))}
+ sheet('Accounts',graph(s)+(worth(s)<0?'<p class="bad">Negative equity. Liabilities exceed book assets. Trading continues while cash remains available.</p>':'')+`<div class="card">${row('Consolidated net worth',money(worth(s)),'mint')+row('Cash',money(s.cash))+row('Rental property',money(s.assets))+(s.life?row('Land, buildings, car and construction',money(Life.book(s.life))):'')+row('Equipment incl. work in progress',money(s.plant))+row('Inventory at cost',money(inventory(s)))+row('Debt outstanding',money(s.debt))+row('Credit available',money(credit(s)))}</div>
+ <h3>Since inception</h3>${row('Revenue',money(s.revenue))+row('Cost of sales',money(-s.unitCosts))+row('Channel fees',money(-s.fees))+row('Operations & storage',money(-s.fixed))+row('Projects & realised losses',money(-s.spend))+row('Rent earned',money(s.rent))+row('Interest',money(-s.interest))+row('Depreciation',money(-s.wear))+row('Net profit',money(s.earnings),'mint')+(s.life?row('Employment income',money(s.life.earned)):'')+row('Owner withdrawals',money(-s.draws))+row('Change in cash',money(s.cash-lineNow().init.cash))}
  ${btn('cat:Capital','Manage capital','primary wide')}
  <h3>Monthly results</h3>${l?s.history.slice(-12).reverse().map((x,i)=>row(date(x.day-1),money(x.net),x.net<0?'bad':'mint')).join(''):'<p>Advance 30 days to close your first month.</p>'}
  ${btn('company','Enterprise details','soft wide')}`)
@@ -226,7 +230,7 @@ function compare(j){
  ${btn('impact','Measure active decisions','primary wide')+btn('timelines','All timelines','soft wide')}`)
 }
 function impact(){
- let t=lineNow(),all=t.ops.map((o,j)=>({...o,j})).filter(o=>o.type!=='time').slice(-24)
+ let t=lineNow(),all=t.ops.map((o,j)=>({...o,j})).filter(o=>!['time','origin','extend'].includes(o.type)).slice(-24)
  let data=all.map(o=>{let s=simulate(t,o.j);return {name:o.label,delta:worth(current)-worth(s),bad:s.day!==current.day}}).sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta))
  sheet('Decision impact',`<p>Each replay omits one of your last 24 decisions. Values show how much more net worth you have with it. Later actions that become infeasible are skipped. Effects overlap and cannot be added.</p>
  ${data.map(x=>row(esc(x.name),x.bad?'Different end date':(x.delta>=0?'+':'')+money(x.delta),x.bad?'gold':x.delta>=0?'mint':'bad')).join('')||'<p>Make a decision and advance time to see its impact.</p>'}${btn('timelines','All timelines','soft wide')}`)
@@ -239,7 +243,7 @@ function goals(edit=false){
 const fields={demand:'Demand multiplier',cost:'Input cost multiplier',fee:'Platform fee (%)',apr:'Annual debt interest (%)',shock:'Shock intensity',living:'Monthly living costs (RM)',elasticity:'Price elasticity'}
 function lab(){
  let s=current,f=firmNow(),e=economics(s,f,company),gap=e.demand-e.capacity,margin=e.price*(1-e.channel)-e.cost
- let msg=margin<=0?'Each sale loses '+money(-margin)+' before overhead. Test a higher price or lower input cost.':gap>0?'Demand exceeds capacity by '+dec(gap)+' units/day. At today’s margin that leaves up to '+money(gap*margin)+' per day unrealised.':'Roughly '+pct(1-e.demand/e.capacity)+' of capacity is idle. More equipment alone won’t fill it.'
+ let msg=f.dormant?'Open a workshop in your story before comparing production strategies.':margin<=0?'Each sale loses '+money(-margin)+' before overhead. Test a higher price or lower input cost.':gap>0?'Demand exceeds capacity by '+dec(gap)+' units/day. At today’s margin that leaves up to '+money(gap*margin)+' per day unrealised.':'Roughly '+pct(1-e.demand/e.capacity)+' of capacity is idle. More equipment alone won’t fill it.'
  sheet('Strategy lab',`<div class="card"><h4>${esc(f.name)} · ${margin<=0?'Unit economics':gap>0?'Capacity constraint':'Demand constraint'}</h4><p>${msg}</p>
  <p>${free(s)<.95?'Founder time covers '+pct(free(s))+' of supervision. Projects may cut output further.':'Repeat customers lift demand by '+dec(27*(1-Math.exp(-f.fans/3400)))+'% of base reach. Rival pressure removes '+pct(f.rival)+' of potential orders.'}</p></div>
  <div class="actions"><label>Horizon<select id="horizon"><option value="180">6 months</option><option value="360" selected>1 year</option><option value="1080">3 years</option></select></label><label>Paths per finalist<select id="samples"><option>128</option><option selected>256</option><option>1024</option></select></label></div>
@@ -251,7 +255,7 @@ function search(){
  let h=num('horizon'),n=num('samples'),r=el('result')
  el('sheet').querySelector('[data-a="search"]').disabled=true
  r.innerHTML='<p>Testing feasible strategies…</p>'
- worker=new Worker('lab.js?v=3')
+ worker=new Worker('lab.js?v=4')
  worker.onerror=()=>{r.innerHTML='<p>Analysis interrupted. Reopen the lab to retry.</p>'}
  worker.onmessage=e=>{
   if(e.data.remaining){r.innerHTML='<p>Comparing '+e.data.remaining+' remaining plans…</p>';return}

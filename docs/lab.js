@@ -1,7 +1,7 @@
-if(typeof importScripts==='function')importScripts('engine.js?v=3')
+if(typeof importScripts==='function')importScripts('engine.js?v=4','life.js?v=4')
 else Object.assign(globalThis,require('./engine.js'))
 function roll(state,plan,horizon,seed,change){
- let s={...state,rivals:cloneMarkets(state),seed,fast:true,history:[],events:[],firms:state.firms.map(f=>({...f,countries:[...f.countries]})),jobs:[...state.jobs],p:{...state.p,...change}}
+ let s={...state,...(state.life?{life:Life.clone(state.life)}:{}),rivals:cloneMarkets(state),seed,fast:true,history:[],events:[],firms:state.firms.map(f=>({...f,countries:[...f.countries]})),jobs:[...state.jobs],p:{...state.p,...change}}
  if(plan[0])execute(s,plan[0])
  let wait=Math.min(horizon,90)
  run(s,wait)

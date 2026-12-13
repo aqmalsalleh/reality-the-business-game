@@ -114,6 +114,7 @@ function nucleus(g,p,t){
  g.restore()
 }
 function draw(t){
+ if(Story.visible())return
  requestAnimationFrame(draw)
  if(!pts.length||(!changed&&(reduce||t-lastDraw<40||el('panel').open)))return
  changed=false;lastDraw=t

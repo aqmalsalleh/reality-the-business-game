@@ -1,4 +1,4 @@
-if(typeof importScripts==='function')importScripts('engine.js?v=2')
+if(typeof importScripts==='function')importScripts('engine.js?v=3')
 else Object.assign(globalThis,require('./engine.js'))
 function roll(state,plan,horizon,seed,change){
  let s={...state,rivals:cloneMarkets(state),seed,fast:true,history:[],events:[],firms:state.firms.map(f=>({...f,countries:[...f.countries]})),jobs:[...state.jobs],p:{...state.p,...change}}

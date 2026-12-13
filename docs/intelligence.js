@@ -264,7 +264,7 @@ function terminal(s,b){
  return ''
 }
 function executeTurn(s,t,r,span=90,skip=false){
- let b=t.pilot,notes=explain(s,r),before=snapshot(s),shadow=fork(s),old=s.day,at=t.ops.length
+ let b=t.pilot,notes=r.playerNotes||explain(s,r),before=snapshot(s),shadow=fork(s),old=s.day,at=t.ops.length
  let o=command(r.action),events=s.events[0],jobs=s.jobs.length
  if(o.id!=='wait'){
   if(!perform(s,o,t.goals))throw Error('Plan expired. Recalculate.')

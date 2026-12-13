@@ -43,6 +43,13 @@ function simulate(t,skip=-1){
 function parallel(t,j,name){
  let r={...copy(t),name,ops:copy(t.ops.slice(0,j))}
  if(r.pilot){r.pilot.entries=r.pilot.entries.filter(e=>e.end<=j);if(r.pilot.from>j)delete r.pilot}
+ if(r.story){
+  let v=r.story
+  v.frames=v.frames.filter(f=>f.end<=j&&(f.at<j||f.type==='situation'&&f.at===j))
+  v.pos=Math.max(0,v.frames.length-1)
+  v.through=v.frames.at(-1)?.end??-1
+  if(!v.frames.length)delete r.story
+ }
  delete r.star;delete r.trial
  return r
 }
@@ -72,6 +79,17 @@ function validate(o){
    if(!Number.isInteger(b.from)||b.from<0||b.from>t.ops.length||!Array.isArray(b.entries)||!Number.isInteger(b.seed)||!Number.isInteger(b.person)||b.person<0||b.person>6)throw Error('Invalid pilot')
    if(!['mobile','deep','sprint'].includes(b.mode))throw Error('Invalid search mode')
    for(let e of b.entries)if(!Number.isInteger(e.company)||e.company<0||!Number.isInteger(e.roots)||!Number.isInteger(e.start)||!Number.isInteger(e.at)||!Number.isFinite(e.delta)||!Number.isFinite(e.cash)||!Array.isArray(e.path)||e.path.some(v=>typeof v!=='string')||!Number.isInteger(e.end)||e.end>t.ops.length||e.end<1||!Array.isArray(e.notes)||e.notes.length!==8||e.notes.some(x=>typeof x!=='string')||typeof e.name!=='string'||!Number.isFinite(e.wealth)||!Number.isInteger(e.day)||typeof e.key!=='string'||!Number.isFinite(e.effect))throw Error('Invalid log')
+  }
+  if(t.story){
+   let v=t.story
+   if(!Array.isArray(v.frames)||!Number.isInteger(v.pos)||v.pos<0||!v.frames[v.pos]||!Number.isInteger(v.through)||v.through>t.ops.length||typeof v.auto!=='boolean'||!Number.isInteger(v.rate)||!num(v.rate,0,3))throw Error('Invalid story')
+   if([v.paused,v.replay].some(x=>x!=null&&typeof x!=='boolean'))throw Error('Invalid playback')
+   for(let f of v.frames){
+    if(!Number.isInteger(f.at)||!Number.isInteger(f.end)||f.at<0||f.at>f.end||f.end>t.ops.length||!Number.isInteger(f.day)||f.day<0||![f.type,f.title,f.body,f.art,f.chapter].every(x=>typeof x==='string')||!Number.isFinite(f.cash)||!Number.isFinite(f.wealth))throw Error('Invalid scene')
+    if(!['situation','decision','outcome','moment','crisis'].includes(f.type)||f.review!=null&&(!Number.isInteger(f.review)||f.review<0))throw Error('Invalid story index')
+    if(f.why!=null&&(!Array.isArray(f.why)||f.why.some(x=>typeof x!=='string')))throw Error('Invalid explanation')
+    if(f.results!=null&&(!Number.isInteger(f.results.span)||!num(f.results.span,1,90)||!['profit','oldWorth','oldCash','atFirm','sold','requests','missed','cheaper','oldLoad','load'].every(k=>Number.isFinite(f.results[k]))))throw Error('Invalid outcome')
+   }
   }
   let s=simulate(t)
   if(!Number.isFinite(worth(s)))throw Error('Invalid balance')

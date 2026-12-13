@@ -100,6 +100,8 @@ function enact(s,a){
 }
 function finish(s,j){
  let f=s.firms[j.i],fail=random(s.seed,j.end,700+j.i*71+String(j.id+j.arg).split('').reduce((n,c)=>Math.imul(31,n)+c.charCodeAt(0)|0,0))<j.risk
+ // Optional event receipt for a story turn. Forecast copies never write to it.
+ if(s.receipts&&!s.fast)s.receipts.push({id:j.id,i:j.i,arg:j.arg,label:j.label,cost:j.cost,cap:j.cap,day:s.day,fail})
  if(fail){
   let salvage=j.cap*.6
   s.cash+=salvage;s.plant-=j.cap;expense(s,j.cap-salvage)

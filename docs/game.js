@@ -31,7 +31,7 @@ let sequence=0
 async function save(){
  let check=++sequence;game.updated=Date.now()
  try{await adapter.write(game);if(check===sequence)storage='Saved'}
- catch{try{localStorage.setItem('reality-v1',JSON.stringify(game));storage='Saved'}catch{storage='Unsaved';stop();Flight.pause();toast('Storage unavailable. Export your game.')}}
+ catch{try{localStorage.setItem('reality-v1',JSON.stringify(game));storage='Saved'}catch{storage='Unsaved';stop();Flight.pause();Story.pause();toast('Storage unavailable. Export your game.')}}
  displaySave()
 }
 function commit(o){
@@ -58,6 +58,7 @@ function play(){
 }
 const navs=[['flight','Opportunities','Autoplay'],['battle','cup','Battle'],['lab','lab','Strategy lab'],['timelines','branch','Timelines'],['goals','cup','Milestones']]
 function render(){
+ if(Story.visible())return
  let s=current,f=firmNow(),ec=economics(s,f,company),a=autonomy(s)
  el('nav').innerHTML=navs.map(([k,i,l])=>btn(k,icon(i)+(small()&&k==='lab'?'Strategy':l),k==='flight'?'on':'')).join('')
  let chip=btn('timelines',icon('branch',17)+'<span>'+esc(Flight.viewName())+'</span>'+icon('down',15),'chip')
@@ -250,7 +251,7 @@ function search(){
  let h=num('horizon'),n=num('samples'),r=el('result')
  el('sheet').querySelector('[data-a="search"]').disabled=true
  r.innerHTML='<p>Testing feasible strategies…</p>'
- worker=new Worker('lab.js?v=2')
+ worker=new Worker('lab.js?v=3')
  worker.onerror=()=>{r.innerHTML='<p>Analysis interrupted. Reopen the lab to retry.</p>'}
  worker.onmessage=e=>{
   if(e.data.remaining){r.innerHTML='<p>Comparing '+e.data.remaining+' remaining plans…</p>';return}
@@ -286,7 +287,7 @@ function settings(){
  ${btn('new','New world · edit starting values','soft wide')+btn('parameters','Adjust simulation parameters','soft wide')+btn('editGoals','Customise milestones','soft wide')+btn('help','How to play','soft wide')+btn('math','Intelligence & Mathematics','soft wide')}`)
 }
 function help(){
- sheet('REALITY',`<h4 class="mint">The Business Game</h4><p>Explore the possibilities. Understand the consequences. Build your own future.</p>
+ sheet('REALITY',`<h4 class="mint">Your Life, Your Decisions</h4><p>Explore the possibilities. Understand the consequences. Build your own future.</p>
  <h3>Observe an entrepreneur</h3><p>Start autonomous journey creates a separate world. Autoplay lets you use an existing business or ask a copilot. In Battle you can compare strategies under shared conditions. Pause to inspect the journal or take control.</p><h3>Start with Arabista</h3><p>Run a Malaysian abaya business. Tap the centre to view companies. The surrounding nodes control your resources. Drag the map to move it and use the target to recenter.</p>
  <h3>Your first month</h3><p>Compare customer demand with production. Adjust prices, choose a project or keep cash in reserve. Advance a day, 30 days or 360 days. Play runs continuously at 1, 7 or 30 days per tick. It pauses for project outcomes and new leads. A manual jump can pass over short offers.</p>
  <h3>Try a different path</h3><p>Use Timelines to branch before a decision. Advance both branches by the same number of days to compare. The lab tests many possible market conditions without touching your timeline.</p>
@@ -345,8 +346,8 @@ async function boot(){
  try{backup=JSON.parse(localStorage.getItem('reality-v1'))}catch{}
  game=(backup?.updated||0)>(saved?.updated||0)?backup:saved
  if(!game)game={version:1,active:0,lines:[{...newLine(),world:2}]}
- current=simulate(lineNow());background();render();requestAnimationFrame(draw)
+ current=simulate(lineNow());Story.open()
  if(!game.updated)save();else{storage='Saved';displaySave()}
- window.addEventListener('resize',()=>{background();render()})
+ window.addEventListener('resize',()=>{if(!Story.visible()){background();render()}})
 }
 boot()
